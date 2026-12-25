@@ -50,7 +50,7 @@ function Format-PMSize([long]$Bytes) {
 # ---------- paths that differ between PCs ----------
 
 function Set-PMRoots([hashtable]$Override) {
-    if ($Override) { $script:Roots = $Override; return }
+    if ($Override) { $script:Roots = @{}; foreach ($k in $Override.Keys) { $script:Roots[$k] = [PCMover.Disk]::RealName($Override[$k]) }; return }
     $h = $env:USERPROFILE
     $dl = $null
     try { $dl = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders').'{374DE290-123F-4565-9164-39C4925E467B}' } catch { }
@@ -67,11 +67,13 @@ function Set-PMRoots([hashtable]$Override) {
     foreach ($k in 'DESKTOP', 'DOCUMENTS', 'PICTURES', 'MUSIC', 'VIDEOS') {
         if (-not $script:Roots[$k]) { $script:Roots[$k] = Join-Path $h ($k.Substring(0, 1) + $k.Substring(1).ToLower()) }
     }
+    foreach ($k in @($script:Roots.Keys)) { $script:Roots[$k] = [PCMover.Disk]::RealName($script:Roots[$k]) }
 }
 function Get-PMRoots { if (-not $script:Roots) { Set-PMRoots }; $script:Roots }
 function Get-PMStateDir { Join-Path (Get-PMRoots).LOCALAPPDATA 'PC Mover' }
 
 function ConvertTo-PMToken([string]$Path) {
+    $Path = [PCMover.Disk]::RealName($Path)
     $r = Get-PMRoots
     foreach ($k in ($r.Keys | Where-Object { $r[$_] } | Sort-Object { $r[$_].Length } -Descending)) {
         $b = $r[$k].TrimEnd('\')
@@ -542,6 +544,7 @@ function Read-PMJson([string]$Path) { [IO.File]::ReadAllText($Path) | ConvertFro
 function Invoke-PMBackup {
     param($Items, $ByHand, $NotSaved, [string]$Destination, [string]$Password)
     $Items = @($Items)
+    $Destination = [PCMover.Disk]::RealName($Destination)
     $pkg = Join-Path $Destination "PC Mover - $env:COMPUTERNAME"
     $data = Join-Path $pkg 'data'; $logs = Join-Path $pkg 'logs'
     [void](New-Item -ItemType Directory -Force $data, $logs)

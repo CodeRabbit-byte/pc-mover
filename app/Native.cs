@@ -62,7 +62,19 @@ namespace PCMover
         [DllImport("user32", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern bool SystemParametersInfoW(int action, int p, string v, int flags);
 
+        [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern uint GetLongPathNameW(string name, StringBuilder buf, uint size);
+
         public static volatile bool Cancel;
+
+        // Turns C:\Users\RUNNER~1 into its real name, so that paths can be compared as text.
+        public static string RealName(string p)
+        {
+            if (string.IsNullOrEmpty(p) || p.IndexOf('~') < 0) return p;
+            var b = new StringBuilder(32768);
+            uint n = GetLongPathNameW(p, b, (uint)b.Capacity);
+            return n > 0 && n < b.Capacity ? b.ToString() : p;
+        }
 
         public static string Long(string p)
         {
