@@ -22,9 +22,16 @@ function Shot($Name) {
 function Click($B) { $B.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
 $Win.WindowStartupLocation = 'Manual'; $Win.Left = -3000; $Win.ShowInTaskbar = $false; $Win.ShowActivated = $false; $Win.Show()
 Shot '1-start'
+# The receiving page with made-up details, without opening anything.
+$S.Receive = [pscustomobject]@{ Folder = 'C:\PC Mover incoming'; Code = 'abcd-efgh-jkmn-2345' }
+$U.BtnRecvOpen.Visibility = 'Collapsed'; Show-Receiving; Show-Page 'PageRecv'; Shot '1-receive'; $S.Receive = $null
 Click $U.BtnOld; Pump { $U.Bar.Value -gt 20 }; Shot '2-scan'
 Pump { -not $S.Job }
 for ($t = 0; $t -lt $U.Tabs.Items.Count; $t++) { $U.Tabs.SelectedIndex = $t; Shot "3-old-$($U.Tabs.SelectedItem.Tag)" }
+$S.NoDialog = $true; $w = Connect-NewPc; $w.Owner = $null; $w.Left = -3000; $w.WindowStartupLocation = 'Manual'; $w.Show()
+$w.FindName('Addr').Text = '127.0.0.1'; $w.FindName('Code').Text = 'aaaa-bbbb-cccc-dddd'; Click $w.FindName('Yes'); "wrong code or no receiver: $($w.FindName('Why').Text)"; $w.Close()
+Click $U.BtnPreset; "preset leaves ticked: folders $(@(Get-Ticked 'folders').Count), configs $(@(Get-Ticked 'configs').Count), apps $(@(Get-Ticked 'apps').Count), settings $(@(Get-Ticked 'settings').Count)"; Shot '3-preset'
+foreach ($g in 'apps', 'settings') { foreach ($r in $S.Rows[$g]) { $r.On = $true } }
 "no destination: $(Get-SaveProblem)"
 $dest = Join-Path $Out 'dest'; [void](New-Item -ItemType Directory -Force $dest); $S.Dest = $dest
 "no password: $(Get-SaveProblem)"

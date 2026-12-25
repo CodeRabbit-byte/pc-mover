@@ -8,11 +8,11 @@ catch { [void][Windows.MessageBox]::Show("PC Mover could not start.`n`n$($_.Exce
 
 $Win = [Windows.Markup.XamlReader]::Parse([IO.File]::ReadAllText((Join-Path $AppDir 'ui.xaml')))
 $U = @{}
-foreach ($n in 'PageStart', 'PageMain', 'PageWork', 'BtnOld', 'BtnNew', 'RailTitle', 'RailSub', 'BtnHome', 'Tabs', 'BtnAll', 'BtnNone', 'Find', 'TabTitle', 'TabSub', 'List', 'DestRow', 'BtnDest', 'DestText', 'PwRow', 'PwLabel', 'Pw1', 'Pw2Row', 'Pw2', 'NoKeys', 'FootNote', 'Total', 'BtnGo', 'WorkTitle', 'WorkSub', 'Bar', 'LogList', 'BtnStop', 'BtnReport', 'BtnExplorer', 'BtnBack') { $U[$n] = $Win.FindName($n) }
-$S = @{ Mode = ''; Rows = @{}; Dest = ''; Manifest = $null; Scan = $null; Job = $null; Report = ''; Largest = 0L }
+foreach ($n in 'PageStart', 'PageMain', 'PageWork', 'BtnOld', 'BtnNew', 'BtnRecv', 'PageRecv', 'RecvTitle', 'RecvSub', 'RecvBox', 'RecvAddr', 'RecvCode', 'BtnRecvOpen', 'BtnRecvStop', 'BtnPreset', 'BtnSend', 'RailTitle', 'RailSub', 'BtnHome', 'Tabs', 'BtnAll', 'BtnNone', 'Find', 'TabTitle', 'TabSub', 'List', 'DestRow', 'BtnDest', 'DestText', 'PwRow', 'PwLabel', 'Pw1', 'Pw2Row', 'Pw2', 'NoKeys', 'FootNote', 'Total', 'BtnGo', 'WorkTitle', 'WorkSub', 'Bar', 'LogList', 'BtnStop', 'BtnReport', 'BtnExplorer', 'BtnBack') { $U[$n] = $Win.FindName($n) }
+$S = @{ Mode = ''; Rows = @{}; Dest = ''; Manifest = $null; Scan = $null; Job = $null; Report = ''; Share = ''; Link = ''; Receive = $null }
 
 $TabInfo = [ordered]@{
-    folders  = @('Folders', 'Your files and projects.', 'Files that are newer on this PC are kept. Nothing is deleted.')
+    folders  = @('Folders', 'Your files, projects and virtual machines, copied exactly as they are.', 'Files that are newer on this PC are kept. Nothing is deleted.')
     configs  = @('App settings', 'What your apps remember: preferences, profiles, game worlds, keys and wallets.', 'Apply swaps in your old settings and keeps the ones here now. Undo brings those back. Close the app first.')
     apps     = @('Apps', 'Only the list is saved. The new PC downloads a fresh copy of each app.', 'Ticked apps are downloaded and installed. Windows may ask for permission for some of them.')
     settings = @('Windows settings', 'How Windows looks and behaves for you.', 'Apply uses your old PC''s setting. Undo goes back to what this PC had. Switch each one as often as you like.')
@@ -20,7 +20,7 @@ $TabInfo = [ordered]@{
     hand     = @('Do by hand', 'Things a program cannot move for you. Do the first group before you erase this PC.', 'Things a program cannot move for you.')
 }
 
-function Show-Page($Name) { foreach ($p in 'PageStart', 'PageMain', 'PageWork') { $U[$p].Visibility = $(if ($p -eq $Name) { 'Visible' } else { 'Collapsed' }) } }
+function Show-Page($Name) { foreach ($p in 'PageStart', 'PageMain', 'PageWork', 'PageRecv') { $U[$p].Visibility = $(if ($p -eq $Name) { 'Visible' } else { 'Collapsed' }) } }
 function Show-Message($Text, $Buttons = 'OK', $Icon = 'Information') { [Windows.MessageBox]::Show($Win, $Text, 'PC Mover', $Buttons, $Icon) }
 function Get-Field($o, $n, $d) { $p = $o.PSObject.Properties[$n]; if ($p -and $null -ne $p.Value) { $p.Value } else { $d } }
 
@@ -115,6 +115,7 @@ function Update-Totals {
         $sz = [long]($on | Measure-Object Bytes -Sum).Sum
         $t.Children[1].Text = $(if ($t.Tag -eq 'hand') { "$($on.Count) of $($all.Count) done" } else { "$($on.Count) of $($all.Count)" + $(if ($sz) { ", $(Format-PMSize $sz)" }) })
     }
+    $U.BtnPreset.Visibility = $(if ($S.Mode -eq 'old') { 'Visible' } else { 'Collapsed' })
     $rem = (Get-Tab) -eq 'remove'
     $on = @(Get-Ticked $(if ($rem) { 'remove' } else { $MainTabs }))
     $bytes = [long]($on | Measure-Object Bytes -Sum).Sum; $S.Bytes = $bytes
@@ -125,12 +126,12 @@ function Update-Totals {
         $U.DestRow.Visibility = 'Visible'; $U.PwRow.Visibility = $(if ($priv) { 'Visible' } else { 'Collapsed' })
         $U.BtnGo.Content = 'Save'; $U.PwLabel.Text = 'Password for private files'
         $U.FootNote.Text = 'Keys, wallets, tokens and browser profiles are locked with this password. Nobody can recover it, so write it down. Everything else is saved as normal files.'
-        if ($S.Dest) { $d = Get-PMDriveInfo $S.Dest; $U.DestText.Text = "$($S.Dest)   $(if ($d.Free -lt [long]::MaxValue) { "$(Format-PMSize $d.Free) free" })" } else { $U.DestText.Text = 'A USB drive with enough space works best' }
+        if ($S.Dest) { $d = Get-PMDriveInfo $S.Dest; $U.DestText.Text = "$(if ($S.Share) { "New PC connected. $($S.Link)" } else { $S.Dest })   $(if ($d.Free -lt [long]::MaxValue) { "$(Format-PMSize $d.Free) free" })" } else { $U.DestText.Text = 'Or use a USB drive with enough space' }
     } else {
         $U.DestRow.Visibility = 'Collapsed'; $U.Pw2Row.Visibility = 'Collapsed'
         $U.PwRow.Visibility = $(if (-not $rem -and $S.Manifest -and $S.Manifest.vault) { 'Visible' } else { 'Collapsed' })
         $U.PwLabel.Text = 'Backup password'; $U.BtnGo.Content = $(if ($rem) { 'Remove ticked apps' } else { 'Put on this PC' })
-        $U.FootNote.Text = $(if ($rem) { 'You see the list once more before anything is removed.' } else { 'Everything ticked on all tabs. Apps go first, then folders, then settings.' })
+        $U.FootNote.Text = $(if ($rem) { 'You see the list once more before anything is removed.' } else { 'Everything ticked on all tabs. Apps go first, then folders, then settings.' + $(if ($S.Manifest -and $S.Manifest.received) { ' Folders are moved into place, so large ones take only a moment.' }) })
     }
 }
 
@@ -147,11 +148,18 @@ function Start-Scan {
         Set-Tabs; Show-Page 'PageMain'
     }
 }
+function Set-Destination($Path) {
+    $S.Dest = $Path; $S.Share = ''
+    # A plugged-in USB drive can look like a data partition. Do not copy it onto itself.
+    $root = [IO.Path]::GetPathRoot($Path).TrimEnd('\'); $S.Bulk = $true
+    if ($root -ne $env:SystemDrive) { foreach ($r in $S.Rows.folders) { if ("$($r.Data.path)".StartsWith("$root\", [StringComparison]::OrdinalIgnoreCase)) { $r.On = $false; $r.Note = 'On the drive you are saving to.' } } }
+    $S.Bulk = $false; Show-Tab
+}
 function Get-SaveProblem {
     # Returns what stops the save, or nothing.
     $on = @(Get-Ticked $MainTabs)
     if (-not $S.Dest) { return 'Choose where to save first.' }
-    if (-not (Test-Path -LiteralPath $S.Dest)) { return 'That place is not there any more. Plug the drive back in or choose another.' }
+    if (-not (Test-Path -LiteralPath $S.Dest)) { return $(if ($S.Share) { 'The new PC does not answer any more. Connect to it again.' } else { 'That place is not there any more. Plug the drive back in or choose another.' }) }
     if ((Test-Private $on) -and -not $U.NoKeys.IsChecked) {
         if ($U.Pw1.Password.Length -lt 10) { return 'Set a password of at least 10 characters for your private files, or tick "Leave private files out".' }
         if ($U.Pw1.Password -cne $U.Pw2.Password) { return 'The two passwords are not the same.' }
@@ -164,7 +172,7 @@ function Get-SaveProblem {
 function Start-Save {
     $p = Get-SaveProblem; if ($p) { [void](Show-Message $p 'OK' 'Warning'); return }
     if ((Get-PMDriveInfo $S.Dest).System) { if ((Show-Message "That folder is on this PC's own drive. It only helps if you copy it to another drive or it syncs to the cloud.`n`nSave there anyway?" 'YesNo' 'Warning') -ne 'Yes') { return } }
-    $names = @('chrome', 'msedge', 'Code', 'Exodus', 'javaw') | Where-Object { Get-Process $_ -ErrorAction SilentlyContinue }
+    $names = @('chrome', 'msedge', 'Code', 'Exodus', 'javaw', 'vmware', 'vmware-vmx', 'VirtualBox', 'VirtualBoxVM') | Where-Object { Get-Process $_ -ErrorAction SilentlyContinue }
     if ($names) { if ((Show-Message "These are open: $($names -join ', ').`n`nFiles they are using may be skipped. Close them first for a full copy. Carry on anyway?" 'YesNo' 'Question') -ne 'Yes') { return } }
     $pw = $(if ($U.NoKeys.IsChecked) { '' } else { $U.Pw1.Password })
     Start-Work 'Saving this PC' 'Invoke-PMBackup' @{ Items = @(Get-Ticked $MainTabs | ForEach-Object Data); ByHand = $S.Scan.ByHand; NotSaved = $S.Scan.NotSaved; Destination = $S.Dest; Password = $pw } {
@@ -172,7 +180,7 @@ function Start-Save {
         if ($r.Error) { Show-Finish 'The save did not finish' "$($r.Error) Run it again to the same place and it carries on from where it stopped."; return }
         $x = $r.Result; $S.Report = $x.Report
         $n = @($x.Problems).Count
-        Show-Finish $(if ($n) { "Saved, with $n problems to look at" } else { 'Saved' }) "It is in $($x.Package). On the new PC, open that folder and run Start PC Mover. Read the report for the things only you can do." -Report
+        Show-Finish $(if ($n) { "Saved, with $n problems to look at" } else { 'Saved' }) $(if ($S.Share) { 'Everything is on the new PC. Carry on there. Read the report for the things only you can do.' } else { "It is in $($x.Package). On the new PC, open that folder and run Start PC Mover. Read the report for the things only you can do." }) -Report
     }
 }
 
@@ -212,7 +220,7 @@ function Start-Restore($Rows) {
     if ($pw) { if (-not (Test-PMPassword $S.Manifest.package $pw)) { [void](Show-Message 'That is not the password for this backup.' 'OK' 'Warning'); return } }
     elseif (@($Rows | Where-Object { Get-Field $_.Data 'secret' $false }).Count) { [void](Show-Message 'Some ticked items are private. Type the backup password at the bottom, or untick them.' 'OK' 'Warning'); return }
     elseif (Test-Private $Rows) { if ((Show-Message "Without the password, private files inside these folders, such as .env files and keys, are left out.`n`nCarry on?" 'YesNo' 'Question') -ne 'Yes') { return } }
-    Start-Work 'Setting up this PC' 'Invoke-PMRestore' @{ Package = $S.Manifest.package; Items = @($Rows | ForEach-Object Data); Password = $pw } ${function:Complete-Change}
+    Start-Work 'Setting up this PC' 'Invoke-PMRestore' @{ Package = $S.Manifest.package; Items = @($Rows | ForEach-Object Data); Password = $pw; Move = [bool]$S.Manifest.received } ${function:Complete-Change}
 }
 function Complete-Change($r) {
     if ($r.Error) { Update-Applied; Show-Finish 'Stopped before the end' "$($r.Error) What was finished stays. You can run it again."; return }
@@ -239,7 +247,60 @@ function Select-Folder($Text) {
     if ($d.ShowDialog() -eq 'OK') { $d.SelectedPath }
 }
 
+# ---------- straight from PC to PC ----------
+$RecvTimer = New-Object Windows.Threading.DispatcherTimer; $RecvTimer.Interval = [TimeSpan]::FromSeconds(1)
+$RecvTimer.Add_Tick({
+    $r = $S.Receive; if (-not $r) { $RecvTimer.Stop(); return }
+    try { $open = Test-PMReceive $r } catch { $RecvTimer.Stop(); $S.Receive = $null; Show-Page 'PageStart'; [void](Show-Message $_.Exception.Message 'OK' 'Warning'); return }
+    if (-not $open) { return }
+    if ($U.RecvBox.Visibility -ne 'Visible' -and -not $S.Arrived) { Show-Receiving }
+    $pkg = Find-PMArrived $r
+    if ($pkg -and $pkg -ne $S.Arrived) {
+        $S.Arrived = $pkg; $U.RecvBox.Visibility = 'Collapsed'; $U.BtnRecvOpen.Visibility = 'Visible'
+        $U.RecvTitle.Text = 'Everything has arrived'; $U.RecvSub.Text = 'This closes the connection and shows you the list. Nothing goes into place until you say so.'
+    }
+})
+function Show-Receiving {
+    $U.RecvTitle.Text = 'Ready to receive'; $U.RecvBox.Visibility = 'Visible'
+    $U.RecvSub.Text = "On the old PC, open PC Mover, choose ""This is my old PC"", then ""Send to the new PC"", and type these. Files arrive in $($S.Receive.Folder), which has $(Format-PMSize (Get-PMDriveInfo $S.Receive.Folder).Free) free."
+    $U.RecvCode.Text = $S.Receive.Code; $U.RecvAddr.Children.Clear()
+    $list = @(Get-PMAddresses)
+    foreach ($a in $list) {
+        $t = New-Object Windows.Controls.TextBlock; $n = New-Object Windows.Documents.Run "$($a.Address)  "; $n.FontSize = 30; $n.FontFamily = 'Consolas'
+        [void]$t.Inlines.Add($n); [void]$t.Inlines.Add((New-Object Windows.Documents.Run $a.Text)); [void]$U.RecvAddr.Children.Add($t)
+    }
+    if (-not $list) { $U.RecvSub.Text = 'This PC is not connected to anything. Plug in a cable between the two PCs or join the same Wi-Fi, then start again.' }
+    elseif (-not ($list | Where-Object { -not $_.Wifi })) { $U.RecvSub.Text += "`n`nThis is Wi-Fi. With a lot of data, a network cable between the two PCs is much faster. Plug it in, then stop and start again." }
+}
+function Start-Receiving {
+    try { $S.Receive = Start-PMReceive (Get-PMReceiveFolder) } catch { [void](Show-Message $_.Exception.Message 'OK' 'Warning'); return }
+    $S.Arrived = ''; $U.RecvTitle.Text = 'Getting ready'; $U.RecvSub.Text = ''; $U.RecvBox.Visibility = 'Collapsed'; $U.BtnRecvOpen.Visibility = 'Collapsed'
+    [PCMover.Disk]::KeepAwake($true); Show-Page 'PageRecv'; $RecvTimer.Start()
+}
+function Stop-Receiving { $RecvTimer.Stop(); if ($S.Receive) { Stop-PMReceive $S.Receive; $S.Receive = $null }; [PCMover.Disk]::KeepAwake($false) }
+function Connect-NewPc {
+    $w = [Windows.Markup.XamlReader]::Parse([IO.File]::ReadAllText((Join-Path $AppDir 'connect.xaml'))); $w.Owner = $Win
+    $w.FindName('Yes').Add_Click({
+        [Windows.Input.Mouse]::OverrideCursor = 'Wait'
+        try { $a = $w.FindName('Addr').Text; $S.Share = Connect-PMNewPc $a $w.FindName('Code').Text; $S.Dest = $S.Share; $S.Link = Get-PMLink $a; $w.DialogResult = $true }
+        catch { $w.FindName('Why').Text = $_.Exception.Message } finally { [Windows.Input.Mouse]::OverrideCursor = $null }
+    })
+    if ($S.NoDialog) { return $w }
+    if ($w.ShowDialog()) { Update-Totals }
+}
+function Set-CompanionPreset {
+    $S.Bulk = $true
+    foreach ($g in 'apps', 'configs', 'settings') { foreach ($r in $S.Rows[$g]) { $r.On = $r.Data.kind -eq 'wsl' } }
+    $S.Bulk = $false; $U.Tabs.SelectedIndex = 0; Update-Totals
+    [void](Show-Message "Apps, app settings and Windows settings are now unticked, for a tool such as PCmover or EaseUS to move.`n`n1. Run that tool first. In it, untick the folders that are ticked here, or they get copied twice.`n2. Then use this app for your folders, code, virtual machines and data partition.`n`nIf that tool misses an app's settings, tick them again on the App settings tab.")
+}
+
 # ---------- events ----------
+$U.BtnRecv.Add_Click({ Start-Receiving })
+$U.BtnRecvStop.Add_Click({ Stop-Receiving; Show-Page 'PageStart' })
+$U.BtnRecvOpen.Add_Click({ $p = $S.Arrived; Stop-Receiving; Open-Backup $p })
+$U.BtnSend.Add_Click({ Connect-NewPc })
+$U.BtnPreset.Add_Click({ Set-CompanionPreset })
 $U.BtnOld.Add_Click({ Start-Scan })
 $U.BtnNew.Add_Click({
     $beside = Split-Path $AppDir
@@ -251,7 +312,7 @@ $U.Tabs.Add_SelectionChanged({ if (-not $S.Bulk) { Show-Tab } })
 $U.Find.Add_TextChanged({ $q = $U.Find.Text; if ($S.View) { $S.View.Filter = $(if ($q) { [Predicate[object]] { param($r) ("$($r.Name) $($r.Detail)").IndexOf($U.Find.Text, [StringComparison]::OrdinalIgnoreCase) -ge 0 } } else { $null }) } })
 $setAll = { param($v) $S.Bulk = $true; foreach ($r in $S.View) { $r.On = $v }; $S.Bulk = $false; Update-Totals }
 $U.BtnAll.Add_Click({ & $setAll $true }); $U.BtnNone.Add_Click({ & $setAll $false })
-$U.BtnDest.Add_Click({ $p = Select-Folder 'Where should the backup go? Pick your USB drive or a folder.'; if ($p) { $S.Dest = $p; Update-Totals } })
+$U.BtnDest.Add_Click({ $p = Select-Folder 'Where should the backup go? Pick your USB drive or a folder.'; if ($p) { Set-Destination $p } })
 $U.NoKeys.Add_Click({ $on = -not $U.NoKeys.IsChecked; $U.Pw1.IsEnabled = $on; $U.Pw2.IsEnabled = $on })
 $U.BtnGo.Add_Click({ if ($S.Mode -eq 'old') { Start-Save } elseif ((Get-Tab) -eq 'remove') { Start-Remove } else { Start-Restore (Get-Ticked $MainTabs) } })
 $U.List.AddHandler([Windows.Controls.Primitives.ButtonBase]::ClickEvent, [Windows.RoutedEventHandler] {
@@ -271,6 +332,7 @@ $Win.Add_Closing({ param($src, $e)
         if ((Show-Message 'Still working. Stop and close?' 'YesNo' 'Question') -ne 'Yes') { $e.Cancel = $true; return }
         $S.Job.Sync.Cancel = $true; $t = [Diagnostics.Stopwatch]::StartNew(); while (-not $S.Job.Sync.Done -and $t.Elapsed.TotalSeconds -lt 15) { Start-Sleep -Milliseconds 100 }
     } })
+$Win.Add_Closed({ Stop-Receiving; if ($S.Share) { Disconnect-PMNewPc $S.Share } })
 $Win.Dispatcher.Add_UnhandledException({ param($src, $e) $e.Handled = $true; [void](Show-Message "Something went wrong: $($e.Exception.Message)$(if ($env:PCMOVER_DEBUG) { "`n" + $e.Exception.ErrorRecord.ScriptStackTrace })" 'OK' 'Error') })
 
 if (-not $NoShow) {

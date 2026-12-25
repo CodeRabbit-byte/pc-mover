@@ -49,8 +49,10 @@ function Format-PMSize([long]$Bytes) {
 
 # ---------- paths that differ between PCs ----------
 
-function Set-PMRoots([hashtable]$Override) {
+function Set-PMRoots([hashtable]$Override, [string[]]$DataDrives) {
+    $script:DataDrives = @($DataDrives | Where-Object { $_ })
     if ($Override) { $script:Roots = @{}; foreach ($k in $Override.Keys) { $script:Roots[$k] = [PCMover.Disk]::RealName($Override[$k]) }; return }
+    $script:DataDrives = @([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady -and $_.Name.TrimEnd('\') -ne $env:SystemDrive } | ForEach-Object { $_.Name.TrimEnd('\') })
     $h = $env:USERPROFILE
     $dl = $null
     try { $dl = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders').'{374DE290-123F-4565-9164-39C4925E467B}' } catch { }
@@ -93,11 +95,11 @@ function Resolve-PMPath([string]$Token) {
         }
         return $b.TrimEnd('\') + $rest
     }
-    if ($Token -match '^([A-Za-z]):\\(.+)$') {
+    if ($Token -match '^([A-Za-z]):\\(.*)$') {
         $d = $Matches[1]; $rest = $Matches[2]
         $drive = New-Object IO.DriveInfo $d
         if ($drive.DriveType -eq 'Fixed' -and $drive.IsReady) { return $Token }
-        return Join-Path $r.HOME "From drive $d\$rest"
+        return (Join-Path $r.HOME "From drive $d\$rest").TrimEnd('\')
     }
     throw "Unsafe path in backup: $Token"
 }
@@ -134,7 +136,7 @@ function Invoke-PMProgram {
     while (-not $x.WaitForExit(250)) {
         if ($script:Sync -and $script:Sync.Cancel) { try { $x.Kill() } catch { }; Test-PMCancel }
         if ($TimeoutSec -and $sw.Elapsed.TotalSeconds -gt $TimeoutSec) { try { $x.Kill() } catch { }; return [pscustomobject]@{ Code = -1; Out = ''; Err = "No answer after $TimeoutSec seconds." } }
-        if ($OnTick) { & $OnTick }
+        if ($OnTick) { & $OnTick $x }
     }
     # A child left running by an installer can hold the pipe open, so do not wait for it for ever.
     [void]$o.Wait(5000); [void]$e.Wait(1000)
@@ -392,11 +394,9 @@ function Get-PMFolderItems {
     $items += New-PMFolderItem $r.HOME 'folders' 'Your folders' 'Loose files in your user folder' @() $true 'merge' $true $true '' $false
 
     # Folders on the drives
-    $drives = @($r.SYSTEMDRIVE)
-    if ($r.SYSTEMDRIVE -eq $env:SystemDrive) {
-        $drives += @([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady -and $_.Name.TrimEnd('\') -ne $env:SystemDrive } | ForEach-Object { $_.Name.TrimEnd('\') })
-    }
+    $drives = @($r.SYSTEMDRIVE) + $script:DataDrives
     foreach ($dr in $drives) {
+        if ($dr -ne $r.SYSTEMDRIVE) { $items += New-PMFolderItem "$dr\" 'folders' "Folders on $dr" "Loose files on $dr" @() $true 'merge' $true $true '' $false }
         foreach ($d in Get-ChildItem -LiteralPath "$dr\" -Directory -Force -ErrorAction SilentlyContinue) {
             if ($d.Name -in $c.rootSkip -or (& $isLink $d)) { continue }
             $on = $d.Name -notin $c.rootOff
@@ -475,20 +475,39 @@ function Get-PMByHand($Items, $Manual) {
     $o + @($Manual)
 }
 
+function Split-PMMachines($Item, $Walk) {
+    # A virtual machine gets a line of its own, and the folder around it leaves it out.
+    $src = (Resolve-PMPath $Item.path).TrimEnd('\')
+    if ($Item.group -ne 'folders' -or $Item.secret) { return }
+    foreach ($d in $Walk.Machines) {
+        $disks = @(Get-ChildItem -LiteralPath $d -File -ErrorAction SilentlyContinue)
+        $asleep = [bool]($disks | Where-Object { $_.Extension -in '.vmss', '.vmem', '.sav' })
+        $note = $(if ($asleep) { 'This machine is running or suspended. Open it and shut it down before you save, or the copy may not start.' } else { 'Shut down. Ready to copy.' })
+        if ($d -eq $src) { $Item.section = 'Virtual machines'; $Item.note = $note; continue }
+        $vm = New-PMFolderItem $d 'folders' 'Virtual machines' (Split-Path $d -Leaf) @() $false 'merge' $true $true $note $false
+        $w = Measure-PMItem $vm
+        $vm.bytes = $w.Bytes + $w.MatchBytes; $vm.files = $w.Files + $w.Matches.Count; $vm.largest = $w.Largest; $vm.secretFiles = $w.Matches.Count
+        $Item.exclude = @($Item.exclude) + $vm.path
+        $vm
+    }
+}
+
 function Invoke-PMScan {
     Set-PMProgress 'Finding your folders' 1
     $f = Get-PMFolderItems
-    $items = @($f.Items); $n = 0
+    $items = @($f.Items); $n = 0; $machines = @()
     foreach ($i in $items) {
         Test-PMCancel
         $n++; Set-PMProgress "Measuring $($i.name)" (2 + 68 * $n / $items.Count)
         $w = Measure-PMItem $i
+        $vm = @(Split-PMMachines $i $w | Where-Object { $_ })
+        if ($vm) { $machines += $vm; $w = Measure-PMItem $i }
         $i.bytes = $w.Bytes + $w.MatchBytes; $i.files = $w.Files + $w.Matches.Count; $i.largest = $w.Largest; $i.secretFiles = $w.Matches.Count
         if ($i.section -eq 'App settings (this-PC data)' -and $i.bytes -gt 500MB) { $i.save = $false; $i.restore = $false; $i.note = 'Large, and usually rebuilt by the app. Tick it if you know you need it.' }
         if ($i.bytes -ge 200MB) { Write-PMLog "$($i.name)  $(Format-PMSize $i.bytes)" }
         if ($w.Denied.Count) { $i.note = ("$($i.note) $($w.Denied.Count) folders inside are locked by Windows.").Trim() }
     }
-    $items = @($items | Where-Object { $_.files -gt 0 })
+    $items = @($machines) + @($items | Where-Object { $_.files -gt 0 })
     Set-PMProgress 'Looking for Linux systems' 72
     $items += @(Get-PMWslItems | Where-Object { $_ })
     Set-PMProgress 'Listing your apps' 75
@@ -506,11 +525,13 @@ function Invoke-PMScan {
 
 # ---------- saving ----------
 
-function Invoke-PMRobocopy($Source, $Target, [string[]]$SkipDirs, [string[]]$SkipFiles, [switch]$TopOnly, [switch]$KeepNewer, [string]$LogFile, [scriptblock]$OnTick) {
+function Invoke-PMRobocopy($Source, $Target, [string[]]$SkipDirs, [string[]]$SkipFiles, [switch]$TopOnly, [switch]$KeepNewer, [string]$LogFile, [scriptblock]$OnTick, [switch]$Huge) {
     # /XJ skips links so nothing is copied twice. /FFT allows for the 2-second clock on USB sticks.
     $a = @($Source, $Target, '*.*')
     if (-not $TopOnly) { $a += '/E' }
     $a += '/XJ', '/COPY:DAT', '/DCOPY:DAT', '/FFT', '/R:1', '/W:1', '/MT:8', '/NP', '/NFL', '/NDL', '/NJH', "/UNILOG:$LogFile"
+    if ($Target.StartsWith('\\')) { $a = @($a | Where-Object { $_ -notin '/R:1', '/W:1' }) + '/R:6', '/W:5' }   # ride out a short network drop
+    if ($Huge) { $a += '/J' }   # skips the file cache, which only slows down very large files
     if ($KeepNewer) { $a += '/XO' }
     if ($SkipDirs) { $a += '/XD'; $a += $SkipDirs }
     if ($SkipFiles) { $a += '/XF'; $a += $SkipFiles }
@@ -530,8 +551,16 @@ function Invoke-PMRobocopy($Source, $Target, [string[]]$SkipDirs, [string[]]$Ski
 
 function Get-PMDriveInfo([string]$Path) {
     $root = [IO.Path]::GetPathRoot($Path)
-    if ($root -match '^[A-Za-z]:') { $d = New-Object IO.DriveInfo $root; [pscustomobject]@{ Root = $root; Free = $d.AvailableFreeSpace; Format = $d.DriveFormat; System = ($root.TrimEnd('\') -eq $env:SystemDrive) } }
-    else { [pscustomobject]@{ Root = $root; Free = [long]::MaxValue; Format = 'network'; System = $false } }
+    if ($root -match '^[A-Za-z]:') { $d = New-Object IO.DriveInfo $root; return [pscustomobject]@{ Root = $root; Free = $d.AvailableFreeSpace; Format = $d.DriveFormat; System = ($root.TrimEnd('\') -eq $env:SystemDrive) } }
+    $free = [long]::MaxValue; try { $free = [PCMover.Disk]::Free($root) } catch { }
+    [pscustomobject]@{ Root = $root; Free = $free; Format = 'network'; System = $false }
+}
+
+function Format-PMRate([double]$PerSecond, [double]$Left) {
+    if ($PerSecond -lt 1MB) { return '' }
+    $m = $Left / $PerSecond / 60
+    $t = $(if ($m -lt 1.5) { 'about a minute left' } elseif ($m -lt 90) { 'about {0:N0} minutes left' -f $m } else { 'about {0:N1} hours left' -f ($m / 60) })
+    ', {0:N0} MB a second, {1}' -f ($PerSecond / 1MB), $t
 }
 
 function Save-PMJson($Object, [string]$Path) {
@@ -564,6 +593,7 @@ function Invoke-PMBackup {
     $vFiles = New-Object 'System.Collections.Generic.List[string]'; $vNames = New-Object 'System.Collections.Generic.List[string]'
     $vTexts = New-Object 'System.Collections.Generic.Dictionary[string,string]'
     $saved = @(); $done = 0.0; $secretLeft = 0
+    $clock = [Diagnostics.Stopwatch]::StartNew(); $meter = @{ sent = 0.0; last = 0.0; at = 0.0; rate = 0.0 }
 
     foreach ($i in $folders) {
         Test-PMCancel
@@ -581,16 +611,17 @@ function Invoke-PMBackup {
         if ($i.secret) {
             if (-not $Password) { & $note $i.name 'Not saved, because no password was set.'; continue }
         } elseif ($w.Files -gt 0) {
-            $before = $drv.Free; if (-not $drv.Root.StartsWith('\\')) { $before = (New-Object IO.DriveInfo $drv.Root).AvailableFreeSpace }
-            $size = [double]$w.Bytes; $base = $done
+            $size = [double]$w.Bytes; $base = $done; $name = $i.name
             $tick = {
-                if ($total -and -not $drv.Root.StartsWith('\\')) {
-                    $d = [math]::Max([double]0, [math]::Min($size, [double]$before - (New-Object IO.DriveInfo $drv.Root).AvailableFreeSpace))
-                    Set-PMProgress $null (95 * ($base + $d) / $total)
-                }
+                param($proc)
+                $d = [math]::Min($size, [PCMover.Disk]::Written($proc)); $now = $clock.Elapsed.TotalSeconds
+                $moved = $meter.sent + $d
+                if ($now - $meter.at -ge 3) { $rate = [math]::Max([double]0, $moved - $meter.last) / ($now - $meter.at); $meter.rate = $(if ($meter.rate) { 0.7 * $meter.rate + 0.3 * $rate } else { $rate }); $meter.at = $now; $meter.last = $moved }
+                Set-PMProgress ("Copying $name" + (Format-PMRate $meter.rate ($total - $base - $d))) $(if ($total) { 95 * ($base + $d) / $total } else { 0 })
             }.GetNewClosure()
             $t = Join-Path $data $i.id
-            $rc = Invoke-PMRobocopy $src $t $skip (@($script:Cat.skipFiles) + @($script:Cat.secretFiles)) -TopOnly:$i.topOnly -LogFile (Join-Path $logs "$($i.id).log") -OnTick $tick
+            $rc = Invoke-PMRobocopy $src $t $skip (@($script:Cat.skipFiles) + @($script:Cat.secretFiles)) -TopOnly:$i.topOnly -LogFile (Join-Path $logs "$($i.id).log") -OnTick $tick -Huge:($w.Largest -ge 1GB -and $w.Bytes / $w.Files -ge 32MB)
+            $meter.sent += $size
             foreach ($e in $rc.Errors) { & $note $i.name "Not copied: $e" }
             if (-not $rc.Ok -and -not $rc.Errors) { & $note $i.name "The copy failed (robocopy code $($rc.Code))." }
             $got = $(if ([PCMover.Disk]::Exists($t)) { [PCMover.Disk]::Walk($t, @(), @(), @(), $false).Files } else { 0 })
@@ -673,7 +704,7 @@ function Write-PMReport($Pkg, $Saved, $Problems, $ByHand, $NotSaved) {
     }
     [void]$sb.Append('</table><h2>Saved</h2><table>')
     foreach ($i in $Saved) { [void]$sb.Append("<tr><td>$(& $e $i.name)<td><small>$(& $e $i.detail)</small><td>$(Format-PMSize $i.bytes)") }
-    [void]$sb.Append('</table><h2>Left out on purpose</h2><p>Caches, program files and updaters that come back when you install the app. Folders called node_modules are also skipped inside your projects; run <code>npm install</code> to rebuild them.</p><table>')
+    [void]$sb.Append('</table><h2>Left out on purpose</h2><p>App caches, program files and updaters that come back when you install the app. Your own folders are copied whole, including node_modules and .git.</p><table>')
     foreach ($n in $NotSaved) { [void]$sb.Append("<tr><td><small>$(& $e $n)</small>") }
     [void]$sb.Append('</table>')
     [IO.File]::WriteAllText((Join-Path $Pkg 'Report.html'), $sb.ToString(), (New-Object Text.UTF8Encoding $false))
@@ -687,6 +718,7 @@ function Open-PMPackage([string]$Path) {
     $m = Read-PMJson $f
     if ($m.format -gt $script:FormatVersion) { throw 'This backup was made by a newer PC Mover. Use the copy of the app that is next to the backup.' }
     $m | Add-Member package $Path -Force
+    $m | Add-Member received (Test-Path -LiteralPath (Join-Path (Split-Path $Path) 'received.json')) -Force
     $m
 }
 function Test-PMPassword([string]$Package, [string]$Password) { [PCMover.Vault]::TestPassword((Join-Path $Package 'vault.bin'), $Password) }
@@ -725,7 +757,18 @@ function Expand-PMVaultItem($Zip, [string]$Prefix, [string]$Target, [bool]$KeepN
     $n
 }
 
-function Restore-PMFolder($Item, $Pkg, $Zip, $State) {
+function Move-PMFolder([string]$From, [string]$To) {
+    # Same drive and nothing there yet: rename instead of copying, so 100 GB takes a moment and no extra space.
+    if ((Split-Path $From -Qualifier) -ne (Split-Path $To -Qualifier) -or (Test-Path -LiteralPath $To)) { return $false }
+    [PCMover.Disk]::MakeDir((Split-Path $To))
+    try { [IO.Directory]::Move($From, $To) } catch { return $false }
+    # The files belong to the temporary account until this. Git refuses folders that someone else owns.
+    $me = '*' + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value; $ic = "$env:windir\System32\icacls.exe"
+    $a = Invoke-PMProgram $ic @($To, '/setowner', $me, '/T', '/C', '/Q'); $b = Invoke-PMProgram $ic @($To, '/reset', '/T', '/C', '/Q')
+    if ($a.Code -or $b.Code) { Write-PMLog "${To}: some files kept the old permissions" 'warn' }
+    $true
+}
+function Restore-PMFolder($Item, $Pkg, $Zip, $State, [bool]$Move) {
     $src = Join-Path $Pkg "data\$($Item.id)"; $dst = Resolve-PMPath $Item.path
     $log = Join-Path (Get-PMStateDir) "logs\$($Item.id).log"; [void](New-Item -ItemType Directory -Force (Split-Path $log))
     if ($Item.secret -and -not $Zip) { throw 'Needs the backup password.' }
@@ -742,7 +785,8 @@ function Restore-PMFolder($Item, $Pkg, $Zip, $State) {
         # Remember only the new PC's own version, not one this app put there.
         if ($first) { $State.configs[$Item.id] = [pscustomobject]@{ target = $dst; original = $aside; mode = $Item.mode }; Save-PMState $State }
     }
-    if (Test-Path -LiteralPath $src) {
+    if ($Move -and $merge -and -not $Item.topOnly -and (Test-Path -LiteralPath $src) -and (Move-PMFolder $src $dst)) { Write-PMLog "$($Item.name): moved into place" }
+    elseif (Test-Path -LiteralPath $src) {
         $rc = Invoke-PMRobocopy $src $dst @() @() -TopOnly:$Item.topOnly -KeepNewer:$merge -LogFile $log
         foreach ($e in $rc.Errors) { Write-PMLog "$($Item.name): not written: $e" 'warn'; $script:RestoreBad++ }
         if (-not $rc.Ok -and -not $rc.Errors) { throw "The copy failed (robocopy code $($rc.Code))." }
@@ -861,7 +905,7 @@ function Copy-PMHosts([string]$From, [string]$To) {
 }
 
 function Invoke-PMRestore {
-    param([string]$Package, $Items, [string]$Password)
+    param([string]$Package, $Items, [string]$Password, [switch]$Move)
     $Items = @($Items); $script:RestoreBad = 0
     $state = Get-PMState; $zip = $null; $tmp = $null; $fails = @(); $ok = 0
     try {
@@ -882,7 +926,7 @@ function Invoke-PMRestore {
             Set-PMProgress "$verb $($i.name)" (2 + 97 * $n / $Items.Count); $n++
             try {
                 switch ($i.kind) {
-                    'folder' { Restore-PMFolder $i $Package $zip $state }
+                    'folder' { Restore-PMFolder $i $Package $zip $state ([bool]$Move) }
                     'setting' { Restore-PMSetting $i $Package $zip $state }
                     'wsl' {
                         if ($i.ref -notmatch '^[A-Za-z0-9._-]+$') { throw 'Bad name.' }
@@ -944,6 +988,80 @@ function Invoke-PMPutBack {
     Set-PMProgress 'Finished' 100
     [pscustomobject]@{ Ok = $ok; Failed = $fails; FileProblems = 0 }
 }
+
+# ---------- straight from PC to PC ----------
+
+function New-PMCode {
+    # 16 letters and digits without look-alikes: about 79 bits.
+    $abc = 'abcdefghjkmnpqrstuvwxyz23456789'; $rng = [Security.Cryptography.RandomNumberGenerator]::Create(); $b = New-Object byte[] 1; $o = ''
+    while ($o.Length -lt 16) { $rng.GetBytes($b); if ($b[0] -lt 248) { $o += $abc[$b[0] % 31] } }
+    ($o -replace '(.{4})(?!$)', '$1-')
+}
+function Get-PMAddresses {
+    # This PC's addresses, fastest connection first.
+    $virtual = 'Virtual|VMware|VirtualBox|Hyper-V|TAP|WireGuard|Wintun|VPN|Twingate|Tailscale|Bluetooth|Loopback|Npcap'
+    @(foreach ($a in Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.InterfaceDescription -notmatch $virtual }) {
+        foreach ($ip in Get-NetIPAddress -InterfaceIndex $a.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue) {
+            $wifi = $a.PhysicalMediaType -match '802\.11' -or $a.InterfaceDescription -match 'Wi-?Fi|Wireless'
+            [pscustomobject]@{ Address = $ip.IPAddress; Wifi = $wifi; Speed = [double]$a.ReceiveLinkSpeed; Text = $(if ($wifi) { 'Wi-Fi' } else { 'Cable' }) + ', {0:N0} Mbps' -f ($a.ReceiveLinkSpeed / 1e6) }
+        }
+    }) | Sort-Object Wifi, @{ e = 'Speed'; Descending = $true }
+}
+function Get-PMReceiveFolder {
+    $d = [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady -and $_.DriveFormat -eq 'NTFS' } | Sort-Object AvailableFreeSpace -Descending | Select-Object -First 1
+    Join-Path $d.Name 'PC Mover incoming'
+}
+function Start-PMReceive([string]$Folder) {
+    # Asks for administrator permission once. Returns what the old PC needs to connect.
+    $dir = Get-PMStateDir; [void](New-Item -ItemType Directory -Force $dir)
+    $k = [Guid]::NewGuid().ToString('N'); $code = New-PMCode
+    $r = [pscustomobject]@{ Folder = $Folder; Code = $code; Ready = "$dir\$k.ready"; Stop = "$dir\$k.stop"; Process = $null; Started = Get-Date }
+    Save-PMJson @{ folder = $Folder; sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value; code = $code; parent = $PID; ready = $r.Ready; stop = $r.Stop } "$dir\$k.job"
+    try { $r.Process = Start-Process "$env:windir\System32\WindowsPowerShell\v1.0\powershell.exe" -Verb RunAs -WindowStyle Hidden -PassThru -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'Receive.ps1')`" -Job `"$dir\$k.job`"" }
+    catch { Remove-Item -LiteralPath "$dir\$k.job" -Force -ErrorAction SilentlyContinue; throw 'Receiving needs administrator permission, and the prompt was declined.' }
+    $r
+}
+function Test-PMReceive($Receive) {
+    # Nothing while it is starting, $true when it is open, or throws the reason it could not open.
+    if (-not (Test-Path -LiteralPath $Receive.Ready)) { if ($Receive.Process.HasExited) { throw 'Receiving could not start.' }; return }
+    $a = Read-PMJson $Receive.Ready
+    if (-not $a.ok) { throw $a.error }
+    $true
+}
+function Stop-PMReceive($Receive) {
+    [IO.File]::WriteAllText($Receive.Stop, ''); [void]$Receive.Process.WaitForExit(15000)
+    Remove-Item -LiteralPath $Receive.Ready -Force -ErrorAction SilentlyContinue
+}
+function Find-PMArrived($Receive) {
+    # A backup is complete once its manifest is written, which is the last thing the old PC sends.
+    Get-ChildItem -LiteralPath $Receive.Folder -Directory -Filter 'PC Mover - *' -ErrorAction SilentlyContinue | ForEach-Object { Get-Item -LiteralPath (Join-Path $_.FullName 'Report.html') -ErrorAction SilentlyContinue } |
+        Where-Object LastWriteTime -gt $Receive.Started | Sort-Object LastWriteTime -Descending | Select-Object -First 1 | ForEach-Object DirectoryName
+}
+function Connect-PMNewPc([string]$Address, [string]$Code) {
+    $Address = $Address.Trim(); $Code = $Code.Trim().ToLower()
+    if ($Address -notmatch '^[A-Za-z0-9.\-]+$') { throw 'Type the address exactly as the new PC shows it, such as 192.168.1.20.' }
+    $t = New-Object Net.Sockets.TcpClient
+    try { if (-not $t.ConnectAsync($Address, 445).Wait(5000)) { throw 'x' } }
+    catch { throw "The new PC does not answer at $Address. Check that it still shows the receiving page and that both PCs are on the same cable or Wi-Fi. Turn off any VPN." }
+    finally { $t.Close() }
+    $share = "\\$Address\PCMover`$"
+    try { [PCMover.Disk]::Connect($share, "$Address\pcmover", $Code) }
+    catch {
+        $n = $_.Exception.InnerException.NativeErrorCode
+        if ($n -in 5, 86, 1326) { throw 'The new PC did not accept that code. Type it again.' }
+        throw "Could not connect: $($_.Exception.InnerException.Message)"
+    }
+    $share
+}
+function Get-PMLink([string]$Address) {
+    # Which connection leads to the new PC, in words.
+    try {
+        $i = (Find-NetRoute -RemoteIPAddress $Address -ErrorAction Stop | Select-Object -First 1).InterfaceIndex
+        $a = Get-NetAdapter -InterfaceIndex $i -ErrorAction Stop
+        $(if ($a.InterfaceDescription -match 'Wi-?Fi|Wireless') { 'Wi-Fi' } else { 'Cable' }) + ', {0:N0} Mbps.' -f ($a.ReceiveLinkSpeed / 1e6)
+    } catch { '' }
+}
+function Disconnect-PMNewPc([string]$Share) { [PCMover.Disk]::Disconnect($Share) }
 
 # ---------- removing apps from the new PC ----------
 

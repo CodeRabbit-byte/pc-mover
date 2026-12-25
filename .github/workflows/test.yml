@@ -37,6 +37,15 @@ jobs:
       - shell: cmd
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\Test-Install.ps1
 
+  network:
+    name: Send over a real network share (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - shell: cmd
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\Test-Network.ps1
+
   container:
     name: Open the backup without the app (Linux container)
     needs: windows

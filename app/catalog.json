@@ -1,6 +1,6 @@
 {
-  "skipDirsAlways": ["node_modules", "__pycache__", "$RECYCLE.BIN", "System Volume Information"],
-  "skipDirsConfig": ["Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache", "GraphiteDawnCache", "ShaderCache", "CacheStorage", "CachedData", "CachedExtensionVSIXs", "CachedProfilesData", "Crashpad", "CrashDumps", "component_crx_cache", "extensions_crx_cache", "OptGuideOnDeviceModel", "OptGuideOnDeviceClassifierModel", "optimization_guide_model_store"],
+  "skipDirsAlways": ["$RECYCLE.BIN", "System Volume Information"],
+  "skipDirsConfig": ["node_modules", "__pycache__", "Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache", "GraphiteDawnCache", "ShaderCache", "CacheStorage", "CachedData", "CachedExtensionVSIXs", "CachedProfilesData", "Crashpad", "CrashDumps", "component_crx_cache", "extensions_crx_cache", "OptGuideOnDeviceModel", "OptGuideOnDeviceClassifierModel", "optimization_guide_model_store"],
   "skipFiles": ["NTUSER.DAT*", "ntuser.ini", "desktop.ini", "Thumbs.db", "pagefile.sys", "hiberfil.sys", "swapfile.sys", "SingletonLock", "lockfile"],
 
   "secretFiles": [".env", ".env.*", "*.env", "wallet.dat", "*.wallet", "*.keys", "*.seco", "id_rsa*", "id_ed25519*", "id_ecdsa*", "*.pem", "*.ppk", "*.pfx", "*.p12", "*.key", "*.kdbx", "*.jks", "*.keystore", "*.ovpn", ".npmrc", ".pypirc", ".netrc", "_netrc", ".git-credentials", "credentials", "credentials.json", ".credentials.json", "auth.json", "token.json", "secrets.json", ".claude.json", ".claude.json.backup", ".emulator_console_auth_token"],

@@ -7,7 +7,7 @@ $app = Join-Path (Split-Path $PSScriptRoot) 'app'
 $box = Join-Path $env:TEMP ("pcmover-test-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $script:bad = 0; $script:n = 0
 function Check($What, $Cond) { $script:n++; if ($Cond) { "  ok    $What" } else { $script:bad++; "  FAIL  $What" } }
-function Put($Path, $Text) { [void](New-Item -ItemType Directory -Force (Split-Path $Path)); [IO.File]::WriteAllText($Path, $Text) }
+function Put($Path, $Text) { [PCMover.Disk]::MakeDir((Split-Path $Path)); [IO.File]::WriteAllText($Path, $Text) }
 function Roots($Name) {
     $h = "$box\$Name\Users\$Name"
     $r = @{ HOME = $h; DESKTOP = "$h\Desktop"; DOCUMENTS = "$h\Documents"; PICTURES = "$h\Pictures"; MUSIC = "$h\Music"; VIDEOS = "$h\Videos"; DOWNLOADS = "$h\Downloads"; APPDATA = "$h\AppData\Roaming"; LOCALAPPDATA = "$h\AppData\Local"; ONEDRIVE = $null; SYSTEMDRIVE = "$box\$Name" }
@@ -30,7 +30,14 @@ try {
     foreach ($p in '{HOME}\..\x', 'C:\a\..\..\Windows', 'relative\x', '{NOPE}\x', '\\server\x') { $threw = $false; try { [void](Resolve-PMPath $p) } catch { $threw = $true }; Check "unsafe path refused: $p" $threw }
 
     'Save'
-    Set-PMRoots $old
+    # A pretend data partition: a folder with its own drive letter.
+    $dl = [char[]](90..70) | Where-Object { -not (Test-Path "${_}:\") } | Select-Object -First 1; $dl = "${dl}:"
+    [void](New-Item -ItemType Directory "$box\part"); subst $dl "$box\part"
+    Set-PMRoots $old @($dl)
+    Put "$dl\loose on data.txt" 'loose'
+    Put "$dl\Machines\notes.txt" 'about my VMs'
+    Put "$dl\Machines\Ubuntu dev\Ubuntu dev.vmx" 'config'; Put "$dl\Machines\Ubuntu dev\disk.vmdk" 'disk'
+    Put "$dl\Machines\Win test\Win test.vmx" 'config'; Put "$dl\Machines\Win test\Win test.vmem" 'memory'
     Put "$($old.DOCUMENTS)\letter.txt" 'hello'
     Put "$($old.DOCUMENTS)\both.txt" 'old version'; (Get-Item "$($old.DOCUMENTS)\both.txt").LastWriteTime = (Get-Date).AddDays(-9)
     Put "$($old.SYSTEMDRIVE)\my project\src\main.py" 'print(1)'
@@ -52,7 +59,11 @@ try {
     Put "$($old.LOCALAPPDATA)\SelfUpdater\Update.exe" 'MZ'
     $s = [IO.File]::Create("$($old.DOWNLOADS)\big.bin"); $s.SetLength(2300MB); $s.Close()   # over 2 GB, where 32-bit sums break
     $f = Get-PMFolderItems
-    $items = @($f.Items); foreach ($i in $items) { $m = Measure-PMItem $i; $i.bytes = $m.Bytes + $m.MatchBytes; $i.files = $m.Files; $i.secretFiles = $m.Matches.Count }
+    $items = @($f.Items); $vms = @(); foreach ($i in $items) { $m = Measure-PMItem $i; $v = @(Split-PMMachines $i $m | Where-Object { $_ }); if ($v) { $vms += $v; $m = Measure-PMItem $i }; $i.bytes = $m.Bytes + $m.MatchBytes; $i.files = $m.Files; $i.secretFiles = $m.Matches.Count }
+    $items += $vms
+    Check 'each virtual machine has its own line' ($vms.Count -eq 2 -and $vms.name -contains 'Ubuntu dev')
+    Check 'folder around them no longer counts them' (($items | Where-Object name -eq 'Machines').files -eq 1)
+    Check 'a machine that is not shut down is flagged' (($vms | Where-Object name -eq 'Win test').note -match 'suspended' -and ($vms | Where-Object name -eq 'Ubuntu dev').note -match 'Ready')
     Check 'program folders are left out' ($items.name -notcontains 'SelfUpdater')
     Check 'wallet is marked private' (($items | Where-Object name -eq 'Exodus').secret)
     $items = @($items | Where-Object { $_.save })
@@ -72,7 +83,7 @@ try {
     Check 'no problems reported' ($b.Problems.Count -eq 0)
     $plain = @(cmd /c dir /s /b /a-d "$pkg\data" 2>$null)
     Check 'no private file is in the open part' (-not ($plain -match '\.env$|id_rsa|seco$|\.pem$'))
-    Check 'node_modules and caches skipped' (-not ($plain -match 'node_modules|\\Cache\\|\\caches\\'))
+    Check 'app caches skipped' (-not ($plain -match '\\Cache\\|\\caches\\'))
     $raw = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$pkg\vault.bin"))
     Check 'vault does not show names or contents' (-not ($raw -match 'id_rsa|PRIVATE KEY|SEED|TOKEN'))
     Check 'app is copied next to the data' ((Test-Path "$pkg\Start PC Mover.cmd") -and (Test-Path "$pkg\app\Engine.psm1"))
@@ -94,6 +105,8 @@ try {
     if ($CopyPackageTo) { [void](New-Item -ItemType Directory -Force $CopyPackageTo); robocopy $pkg $CopyPackageTo /E /NFL /NDL /NJH /NJS /NP | Out-Null }
 
     'Put back on the new PC'
+    # The new PC has an empty data partition with the same letter.
+    subst $dl /d; [void](New-Item -ItemType Directory "$box\part2"); subst $dl "$box\part2"
     Set-PMRoots $new
     Put "$($new.DOCUMENTS)\both.txt" 'newer version'
     Put "$($new.APPDATA)\CoolApp\settings.json" '{"dark":false}'
@@ -108,6 +121,9 @@ try {
     Check 'document arrived' ((Get-Content "$($new.DOCUMENTS)\letter.txt") -eq 'hello')
     Check 'newer file on the new PC is kept' ((Get-Content "$($new.DOCUMENTS)\both.txt") -eq 'newer version')
     Check 'project and its .env arrived' ((Get-Content "$($new.SYSTEMDRIVE)\my project\.env") -eq 'TOKEN=abc')
+    Check 'project is exact, node_modules too' (Test-Path "$($new.SYSTEMDRIVE)\my project\node_modules\x\i.js")
+    Check 'data partition: loose files and folders' ((Get-Content "$dl\loose on data.txt") -eq 'loose' -and (Test-Path "$dl\Machines\notes.txt"))
+    Check 'virtual machine is back in the same place' ((Get-Content "$dl\Machines\Ubuntu dev\disk.vmdk") -eq 'disk')
     Check 'unicode file name survived' (Test-Path "$($new.SYSTEMDRIVE)\my project\$uni")
     $nd = $deep.Replace("$box\old", "$box\new")
     Check 'very long paths survived, plain and private' ([PCMover.Disk]::Exists("$nd\deep.txt") -and [PCMover.Disk]::Exists("$nd\deep.pem"))
@@ -119,6 +135,16 @@ try {
     $p = Get-ItemProperty $k
     Check 'registry values and types' ((Get-Item $k).GetValue('dw') -eq -5 -and $p.bin[2] -eq 255 -and (Get-Item $k).GetValue('ex', '', 'DoNotExpandEnvironmentNames') -eq '%TEMP%\x' -and (Get-Item $k).GetValueKind('ms') -eq 'MultiString')
     Check 'decrypted temp file is gone' (@(Get-ChildItem "$($new.LOCALAPPDATA)\PC Mover" -Filter *.tmp).Count -eq 0)
+
+    'Putting back by moving, after a direct transfer'
+    $n3 = Roots 'third'; Set-PMRoots $n3; Copy-Item $pkg "$box\moved" -Recurse
+    $r = Invoke-PMRestore -Package "$box\moved" -Items @($m.items | Where-Object { $_.name -in 'my project', 'Documents' }) -Password 'correct horse' -Move
+    Check 'folder is moved, not copied twice' ($r.Failed.Count -eq 0 -and (Test-Path "$($n3.SYSTEMDRIVE)\my project\src\main.py") -and -not (Test-Path "$box\moved\data\$(($m.items | Where-Object name -eq 'my project').id)"))
+    Check 'private files still land inside it' ((Get-Content "$($n3.SYSTEMDRIVE)\my project\.env") -eq 'TOKEN=abc')
+    Check 'a folder that exists is filled, not replaced' ((Get-Content "$($n3.DOCUMENTS)\letter.txt") -eq 'hello')
+    subst $dl /d; Set-PMRoots $n3
+    Check 'no such drive on the new PC: goes to the user folder' ((Resolve-PMPath "$dl\Machines") -eq "$([PCMover.Disk]::RealName($n3.HOME))\From drive $($dl[0])\Machines")
+    Set-PMRoots $new
 
     'Turn settings off and on again'
     $r = Invoke-PMRestore -Package $pkg -Items @($m.items | Where-Object { $_.name -in 'CoolApp', 'Test setting' }) -Password ''
@@ -153,6 +179,7 @@ try {
     Check 'stop button stops' $threw
 }
 finally {
+    if ($dl -and (subst | Where-Object { $_ -like "$dl*" -and $_ -like '*pcmover-test-*' })) { subst $dl /d }
     if (Test-Path 'HKCU:\Software\PCMoverTest') { Remove-Item 'HKCU:\Software\PCMoverTest' -Recurse }
     if ($box -like "$env:TEMP\pcmover-test-*") { cmd /c rd /s /q "\\?\$box" }
 }

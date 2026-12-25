@@ -79,7 +79,19 @@
         <TextBlock Text="Move to a new PC" FontFamily="Segoe UI" FontSize="44" FontWeight="SemiBold"/>
         <TextBlock Margin="0,10,0,34" FontSize="16" Foreground="{StaticResource Quiet}" TextWrapping="Wrap" Text="Saves your folders, app settings, app list and Windows settings from one PC, then sets up another one with the parts you pick."/>
         <Button x:Name="BtnOld" Style="{StaticResource Choice}"><StackPanel><TextBlock Text="This is my old PC" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="Look through it and save it to a USB drive or folder" Foreground="{StaticResource Quiet}"/></StackPanel></Button>
-        <Button x:Name="BtnNew" Style="{StaticResource Choice}" Margin="0,-1,0,0"><StackPanel><TextBlock Text="This is my new PC" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="Open a saved backup and choose what goes on this PC" Foreground="{StaticResource Quiet}"/></StackPanel></Button>
+        <Button x:Name="BtnNew" Style="{StaticResource Choice}" Margin="0,-1,0,0"><StackPanel><TextBlock Text="This is my new PC" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="Open a backup from a USB drive or folder and choose what goes on this PC" Foreground="{StaticResource Quiet}"/></StackPanel></Button>
+        <Button x:Name="BtnRecv" Style="{StaticResource Choice}" Margin="0,-1,0,0"><StackPanel><TextBlock Text="This is my new PC, and the old one is right here" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="Get everything straight from it over a cable or Wi-Fi, with no USB drive. Fastest for large files." Foreground="{StaticResource Quiet}"/></StackPanel></Button>
+      </StackPanel>
+    </Grid>
+
+    <Grid x:Name="PageRecv" Visibility="Collapsed" Margin="56,48">
+      <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+        <TextBlock x:Name="RecvTitle" FontFamily="Segoe UI" FontSize="34" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock x:Name="RecvSub" Margin="0,8,0,26" FontSize="16" Foreground="{StaticResource Quiet}" TextWrapping="Wrap"/>
+        <Border x:Name="RecvBox" Background="White" BorderBrush="{StaticResource Ink}" BorderThickness="1" Padding="24,18" Margin="0,0,0,26"><StackPanel>
+          <TextBlock Text="Address" Foreground="{StaticResource Quiet}"/><StackPanel x:Name="RecvAddr" Margin="0,2,0,16"/>
+          <TextBlock Text="Code" Foreground="{StaticResource Quiet}"/><TextBox x:Name="RecvCode" IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0" FontFamily="Consolas" FontSize="30" AutomationProperties.Name="Code"/></StackPanel></Border>
+        <StackPanel Orientation="Horizontal"><Button x:Name="BtnRecvOpen" Style="{StaticResource Main}" Margin="0,0,12,0" Content="Choose what to put on this PC"/><Button x:Name="BtnRecvStop" Content="Stop receiving"/></StackPanel>
       </StackPanel>
     </Grid>
 
@@ -88,6 +100,7 @@
       <DockPanel Background="{StaticResource Ink}">
         <StackPanel DockPanel.Dock="Top" Margin="24,26,16,22"><TextBlock x:Name="RailTitle" Foreground="White" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock x:Name="RailSub" Foreground="#A9B7B0" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/></StackPanel>
         <Button x:Name="BtnHome" DockPanel.Dock="Bottom" Style="{StaticResource Link}" Foreground="#A9B7B0" HorizontalContentAlignment="Left" Margin="18,0,0,18" Content="Start over"/>
+        <Button x:Name="BtnPreset" DockPanel.Dock="Bottom" Foreground="#E3EAE6" BorderBrush="#7C8982" Margin="20,0,20,16" Padding="12,8" HorizontalContentAlignment="Left"><TextBlock TextWrapping="Wrap" Text="Another tool moves my programs"/></Button>
         <ListBox x:Name="Tabs" Foreground="#E3EAE6" Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource Rail}"/>
       </DockPanel>
       <Grid Grid.Column="1">
@@ -108,7 +121,7 @@
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel>
-              <StackPanel x:Name="DestRow" Orientation="Horizontal" Margin="0,0,0,8"><Button x:Name="BtnDest" Content="Choose where to save"/><TextBlock x:Name="DestText" VerticalAlignment="Center" Margin="12,0,0,0" MaxWidth="420" TextTrimming="CharacterEllipsis"/></StackPanel>
+              <StackPanel x:Name="DestRow" Orientation="Horizontal" Margin="0,0,0,8"><Button x:Name="BtnSend" Content="Send to the new PC" Margin="0,0,8,0"/><Button x:Name="BtnDest" Content="Save to a drive"/><TextBlock x:Name="DestText" VerticalAlignment="Center" Margin="12,0,0,0" MaxWidth="400" TextTrimming="CharacterEllipsis"/></StackPanel>
               <WrapPanel x:Name="PwRow">
                 <TextBlock x:Name="PwLabel" VerticalAlignment="Center" Margin="0,0,8,0"/><PasswordBox x:Name="Pw1" Width="150" Padding="6,4" AutomationProperties.Name="Password"/>
                 <StackPanel x:Name="Pw2Row" Orientation="Horizontal"><TextBlock Text="Again" VerticalAlignment="Center" Margin="12,0,8,0"/><PasswordBox x:Name="Pw2" Width="150" Padding="6,4" AutomationProperties.Name="Password again"/>

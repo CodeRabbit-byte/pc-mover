@@ -33,6 +33,7 @@ namespace PCMover
     {
         public long Bytes; public int Files; public long Largest;
         public List<string> Matches = new List<string>();
+        public List<string> Machines = new List<string>();   // folders that hold a virtual machine
         public long MatchBytes;
         public List<string> Denied = new List<string>();
     }
@@ -137,6 +138,8 @@ namespace PCMover
                         if (Any(fd.Name, skipFiles)) continue;
                         long size = ((long)fd.SizeHigh << 32) | fd.SizeLow;
                         if (Any(fd.Name, match)) { r.Matches.Add(full); r.MatchBytes += size; continue; }
+                        if (fd.Name.EndsWith(".vmx", StringComparison.OrdinalIgnoreCase) || fd.Name.EndsWith(".vbox", StringComparison.OrdinalIgnoreCase))
+                            if (r.Machines.Count == 0 || r.Machines[r.Machines.Count - 1] != dir) r.Machines.Add(dir);
                         r.Files++; r.Bytes += size; if (size > r.Largest) r.Largest = size;
                     } while (FindNextFileW(h, out fd));
                 }
@@ -170,6 +173,30 @@ namespace PCMover
             if (h.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
             return new FileStream(h, FileAccess.Write, 65536);
         }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct IoCounters { public ulong ReadOps, WriteOps, OtherOps, Read, Written, Other; }
+        [DllImport("kernel32")] static extern bool GetProcessIoCounters(IntPtr h, out IoCounters c);
+        // Bytes a running robocopy has written. Works for network targets and inside one huge file.
+        public static double Written(System.Diagnostics.Process p)
+        { IoCounters c; try { return GetProcessIoCounters(p.Handle, out c) ? (double)c.Written : 0; } catch (Exception) { return 0; } }
+
+        [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool GetDiskFreeSpaceExW(string dir, out ulong mine, out ulong total, out ulong free);
+        public static long Free(string dir)
+        { ulong a, b, c; if (!GetDiskFreeSpaceExW(dir.TrimEnd('\\') + "\\", out a, out b, out c)) throw new Win32Exception(Marshal.GetLastWin32Error()); return (long)a; }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        class NetResource { public int Scope, Type = 1, Display, Usage; public string Local, Remote, Comment, Provider; }
+        [DllImport("mpr", CharSet = CharSet.Unicode)] static extern int WNetAddConnection2W(NetResource r, string pw, string user, int flags);
+        [DllImport("mpr", CharSet = CharSet.Unicode)] static extern int WNetCancelConnection2W(string name, int flags, bool force);
+        public static void Connect(string share, string user, string password)
+        {
+            WNetCancelConnection2W(share, 0, true);
+            int e = WNetAddConnection2W(new NetResource { Remote = share }, password, user, 4);
+            if (e != 0) throw new Win32Exception(e);
+        }
+        public static void Disconnect(string share) { WNetCancelConnection2W(share, 0, true); }
 
         [DllImport("kernel32")] static extern uint SetThreadExecutionState(uint flags);
         public static void KeepAwake(bool on) { SetThreadExecutionState(on ? 0x80000001 : 0x80000000); }
