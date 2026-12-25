@@ -1,0 +1,13 @@
+# Never commit a backup. It holds your files, keys and wallets.
+PC Mover - */
+/data/
+/logs/
+/manifest.json
+/Report.html
+vault*.bin
+vault*.bin.new
+
+.env
+.env.*
+__pycache__/
+/out/

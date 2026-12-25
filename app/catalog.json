@@ -1,0 +1,89 @@
+{
+  "skipDirsAlways": ["node_modules", "__pycache__", "$RECYCLE.BIN", "System Volume Information"],
+  "skipDirsConfig": ["Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache", "GraphiteDawnCache", "ShaderCache", "CacheStorage", "CachedData", "CachedExtensionVSIXs", "CachedProfilesData", "Crashpad", "CrashDumps", "component_crx_cache", "extensions_crx_cache", "OptGuideOnDeviceModel", "OptGuideOnDeviceClassifierModel", "optimization_guide_model_store"],
+  "skipFiles": ["NTUSER.DAT*", "ntuser.ini", "desktop.ini", "Thumbs.db", "pagefile.sys", "hiberfil.sys", "swapfile.sys", "SingletonLock", "lockfile"],
+
+  "secretFiles": [".env", ".env.*", "*.env", "wallet.dat", "*.wallet", "*.keys", "*.seco", "id_rsa*", "id_ed25519*", "id_ecdsa*", "*.pem", "*.ppk", "*.pfx", "*.p12", "*.key", "*.kdbx", "*.jks", "*.keystore", "*.ovpn", ".npmrc", ".pypirc", ".netrc", "_netrc", ".git-credentials", "credentials", "credentials.json", ".credentials.json", "auth.json", "token.json", "secrets.json", ".claude.json", ".claude.json.backup", ".emulator_console_auth_token"],
+  "secretFolders": "wallet|monero|exodus|zelcore|electrum|bitcoin|litecoin|bitpay|ledger|trezor|^\\.(ssh|aws|azure|gnupg|kube|taskmarket.*|foundry|railway)$|^GitHub CLI$|^OpenVPN$|^WireGuard$|^gcloud$",
+
+  "rootSkip": ["Windows", "Windows.old", "Program Files", "Program Files (x86)", "ProgramData", "Users", "$Recycle.Bin", "$WinREAgent", "$SysReset", "System Volume Information", "Recovery", "Config.Msi", "PerfLogs", "Documents and Settings", "System.Sav", "OneDriveTemp", "MSOCache", "hp", "Intel", "AMD", "NVIDIA", "Dell"],
+  "rootOff": ["temp", "tmp", "inetpub", "360SANDBOX", "XboxGames", "Gradle", "SteamLibrary"],
+
+  "homeSkip": ["AppData", "OneDrive", "Desktop", "Documents", "Pictures", "Music", "Videos", "Downloads", "Links", "Searches", "Contacts", ".cache", ".thumbnails", ".sbx-denybin", ".rustup", ".dotnet", ".wdm", ".openjfx", "scoop", ".templateengine", ".nuget"],
+
+  "roamingSkip": ["Microsoft", "npm", "NuGet", "uv", "svm", "com.adobe.dunamis"],
+  "localSkip": ["Microsoft", "Google", "Packages", "Programs", "Temp", "Package Cache", "CrashDumps", "D3DSCache", "npm-cache", "pip", "uv", "node-gyp", "electron", "electron-builder", "ms-playwright", "NuGet", "ccache", "SquirrelTemp", "ConnectedDevicesPlatform", "Comms", "Diagnostics", "ElevatedDiagnostics", "DBG", "PlaceholderTileLogoFolder", "Publishers", "IsolatedStorage", "VirtualStore", "wsl", "Docker", "OneDrive", "PeerDistRepub", "History", "Temporary Internet Files", "ToastNotificationManagerCompat", "PC Mover", "CEF", "DWriteCore", ".IdentityService", "SoundResearch", "HP", "HPOmenServices", "OGH"],
+
+  "extraConfigs": [
+    { "path": "{LOCALAPPDATA}\\Google\\Chrome\\User Data", "name": "Google Chrome profiles", "exclude": ["Snapshots"], "restore": false, "secret": true, "note": "Bookmarks, extensions, history. Saved passwords and sign-ins are locked to the old PC, so turn on Chrome sync there first. Put this back only if you do not use sync." },
+    { "path": "{LOCALAPPDATA}\\Microsoft\\Edge\\User Data", "name": "Microsoft Edge profiles", "exclude": ["Snapshots"], "restore": false, "secret": true, "note": "Same as Chrome: sync is the better way. Put this back only if you do not use sync." },
+    { "path": "{LOCALAPPDATA}\\Google\\AndroidStudio*", "name": "Android Studio (local data)", "save": false },
+    { "path": "{LOCALAPPDATA}\\Google\\Play Games", "name": "Google Play Games", "save": false, "restore": false, "note": "Very large. Games download again and progress is usually kept in your Google account." },
+    { "path": "{APPDATA}\\Microsoft\\Signatures", "name": "Outlook signatures" },
+    { "path": "{APPDATA}\\Microsoft\\Templates", "name": "Office templates" },
+    { "path": "{APPDATA}\\Microsoft\\UProof", "name": "Office custom dictionary" },
+    { "path": "{LOCALAPPDATA}\\Packages\\Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe\\LocalState", "name": "Sticky Notes" }
+  ],
+
+  "configRules": [
+    { "path": "{HOME}\\.gradle", "exclude": ["caches", "wrapper", "daemon", "jdks", "native", "notifications", "kotlin-profile"] },
+    { "path": "{HOME}\\.m2", "exclude": ["repository"] },
+    { "path": "{HOME}\\.cargo", "exclude": ["registry", "git", "bin"] },
+    { "path": "{HOME}\\.bun", "exclude": ["install", "bin"] },
+    { "path": "{HOME}\\.vscode", "exclude": ["extensions"], "note": "Extensions are on the Apps tab and get installed fresh." },
+    { "path": "{HOME}\\.cursor", "exclude": ["extensions"], "note": "Extensions are not copied. Reinstall them in the app." },
+    { "path": "{HOME}\\.windsurf", "exclude": ["extensions"], "note": "Extensions are not copied. Reinstall them in the app." },
+    { "path": "{HOME}\\.android", "exclude": ["avd", "cache", "build-cache"] },
+    { "path": "{HOME}\\.docker", "exclude": ["cli-plugins", "desktop", "scout"] },
+    { "path": "{HOME}\\.VirtualBox", "note": "Settings only. Virtual machine disks are wherever you saved them." },
+    { "path": "{APPDATA}\\.minecraft", "note": "Worlds, mods, screenshots and settings." },
+    { "path": "{APPDATA}\\Exodus", "note": "Wallet. Have your 12-word recovery phrase on paper before you wipe the old PC." }
+  ],
+
+  "appHide": "^Microsoft\\.(VCLibs|UI\\.Xaml|WindowsAppRuntime|DotNet\\.Native|AppInstaller|DirectX|GameInput|Edge$|EdgeWebView|OneDrive$|WindowsTerminal$|DevHome)|WinAppRuntime|VCLibs|LanguageExperiencePack|VideoExtension|ImageExtension|Handwriting|WebMediaExtensions|Winget\\.Source|EngagementFramework|DDLM|CrossDevice|SecHealthUI|StoreHost|StorePurchase|WindowsStore|DesktopAppInstaller|WebExperience|WidgetsPlatform|IdentityProvider|GamingServices|ApplicationCompat|vs_CoreEditor|SDK AddOn|Update Health|WebView2",
+  "appHardware": "^HP\\.|^HPInc|AD2F1837|AppUp\\.|\\bIntel\\b|Synaptics|Realtek|NVIDIA|^Dell|Lenovo|Driver|\\bDTS\\b|Dolby|SoundResearch|^HP |Gaming Mouse",
+  "appOff": { "^Unity\\.Unity\\.": "winget matched this to the wrong Unity version. Install the exact version from Unity Hub.", "^Oracle\\.JavaRuntime": "Old Java 8. Tick only if something needs it.", "^Apple\\.(Bonjour|AppleSoftware)": "Helper that comes with other Apple software." },
+  "manualHide": "^(MSIX\\\\(Microsoft|Windows|1527c705|c5e2524a|E2A4F912|F46D4000|NcsiUwp|MicrosoftWindows|MicrosoftCorporationII))|OneDrive|Microsoft Edge|^Photos$|^Copilot$|^MySQL (Documents|Examples|Router|Shell)|Teams Meeting Add-in|Xbox Service|UXP WebView|Adobe Native Client|Local AI Manager|^Python 3|WhatsApp Web|Compatibility Fix|Dropbox promotion|Logi (Plugin|Download)|TAP-Windows|^Npcap$|^LinkedIn$|Visual Studio Installer",
+
+  "bloat": "BingNews|BingWeather|BingSearch|LinkedIn|DropboxOEM|Microsoft\\.People|MixedReality|ZuneVideo|WindowsFeedbackHub|WindowsMaps|GetHelp|MicrosoftSolitaire|Clipchamp|McAfee|Norton|WildTangent|ExpressVPN|CandyCrush|Spotify|Disney|TikTok|Facebook|Instagram|Booking|Amazon|PowerAutomate|StartExperiencesApp|Teams|OutlookForWindows|HPPrivacySettings|HP\\.(Documentation|ConnectionOptimizer|JumpStart|Wolf|Sure)|EnergyStar|Copilot",
+  "neverRemove": "WindowsStore|AppInstaller|SecHealthUI|VCLibs|VCRedist|UI\\.Xaml|WindowsAppRuntime|WinAppRuntime|DotNet|WebView|DirectX|ShellExperience|StartMenuExperience|Driver|Realtek|NVIDIA|\\bIntel\\b|\\bAMD\\b|AppUp\\.|Synaptics|Chipset|Firmware|Winget\\.Source|IdentityProvider|StorePurchase|Extension|LanguageExperience|GameInput|Microsoft\\.Edge$|Microsoft\\.PowerShell|ImmersiveControlPanel|WebExperience|Handwriting|Update Health",
+
+  "settings": [
+    { "id": "ext", "section": "File Explorer", "name": "Show file name extensions", "kind": "reg", "values": [["Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "HideFileExt"]], "words": { "0": "Shown", "1": "Hidden" } },
+    { "id": "hidden", "section": "File Explorer", "name": "Show hidden files", "kind": "reg", "values": [["Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "Hidden"]], "words": { "1": "Shown", "2": "Not shown" } },
+    { "id": "launchto", "section": "File Explorer", "name": "Where File Explorer opens", "kind": "reg", "values": [["Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "LaunchTo"]], "words": { "1": "This PC", "2": "Home", "3": "Downloads", "4": "OneDrive" } },
+    { "id": "compact", "section": "File Explorer", "name": "Compact view", "kind": "reg", "values": [["Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "UseCompactMode"]], "words": { "0": "Off", "1": "On" } },
+
+    { "id": "theme-apps", "section": "Look", "name": "Dark or light apps", "kind": "reg", "values": [["Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "AppsUseLightTheme"]], "words": { "0": "Dark", "1": "Light" } },
+    { "id": "theme-sys", "section": "Look", "name": "Dark or light taskbar and Start", "kind": "reg", "values": [["Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "SystemUsesLightTheme"]], "words": { "0": "Dark", "1": "Light" } },
+    { "id": "transparency", "section": "Look", "name": "Transparency effects", "kind": "reg", "values": [["Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "EnableTransparency"]], "words": { "0": "Off", "1": "On" } },
+    { "id": "accent", "section": "Look", "name": "Accent colour", "kind": "reg", "values": [["Software\\Microsoft\\Windows\\DWM", "AccentColor"], ["Software\\Microsoft\\Windows\\DWM", "ColorizationColor"], ["Software\\Microsoft\\Windows\\DWM", "ColorizationAfterglow"], ["Software\\Microsoft\\Windows\\DWM", "ColorPrevalence"], ["Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent", "*"], ["Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "ColorPrevalence"]] },
+    { "id": "wallpaper", "section": "Look", "name": "Desktop wallpaper", "kind": "wallpaper" },
+    { "id": "cursors", "section": "Look", "name": "Mouse pointer scheme", "kind": "reg", "values": [["Control Panel\\Cursors", "*"]], "note": "Custom pointer files must also be on the new PC." },
+    { "id": "animations", "section": "Look", "name": "Window animations", "kind": "reg", "values": [["Control Panel\\Desktop\\WindowMetrics", "MinAnimate"], ["Control Panel\\Desktop", "MenuShowDelay"], ["Control Panel\\Desktop", "UserPreferencesMask"], ["Control Panel\\Desktop", "DragFullWindows"], ["Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects", "VisualFXSetting"]] },
+    { "id": "fonts", "section": "Look", "name": "Fonts you installed", "kind": "fonts" },
+
+    { "id": "tb-align", "section": "Taskbar and Start", "name": "Taskbar position", "kind": "reg", "values": [["Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "TaskbarAl"]], "words": { "0": "Left", "1": "Centre" } },
+    { "id": "tb-search", "section": "Taskbar and Start", "name": "Search box on taskbar", "kind": "reg", "values": [["Software\\Microsoft\\Windows\\CurrentVersion\\Search", "SearchboxTaskbarMode"]], "words": { "0": "Hidden", "1": "Icon", "2": "Box", "3": "Icon and label" } },
+    { "id": "tb-task", "section": "Taskbar and Start", "name": "Task view button", "kind": "reg", "values": [["Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "ShowTaskViewButton"]], "words": { "0": "Off", "1": "On" } },
+    { "id": "tb-group", "section": "Taskbar and Start", "name": "Combine taskbar buttons", "kind": "reg", "values": [["Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "TaskbarGlomLevel"]], "words": { "0": "Always", "1": "When full", "2": "Never" } },
+    { "id": "start-pins", "section": "Taskbar and Start", "name": "Start menu pins", "kind": "file", "files": ["{LOCALAPPDATA}\\Packages\\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\\LocalState\\start2.bin"], "restore": false, "note": "May not work if the new PC has a different Windows version. Install your apps first." },
+
+    { "id": "mouse", "section": "Mouse and keyboard", "name": "Mouse speed, buttons and double-click", "kind": "reg", "values": [["Control Panel\\Mouse", "MouseSensitivity"], ["Control Panel\\Mouse", "MouseSpeed"], ["Control Panel\\Mouse", "MouseThreshold1"], ["Control Panel\\Mouse", "MouseThreshold2"], ["Control Panel\\Mouse", "SwapMouseButtons"], ["Control Panel\\Mouse", "DoubleClickSpeed"], ["Control Panel\\Desktop", "WheelScrollLines"]] },
+    { "id": "touchpad", "section": "Mouse and keyboard", "name": "Touchpad gestures", "kind": "reg", "values": [["Software\\Microsoft\\Windows\\CurrentVersion\\PrecisionTouchPad", "*"]] },
+    { "id": "keyboard", "section": "Mouse and keyboard", "name": "Key repeat speed", "kind": "reg", "values": [["Control Panel\\Keyboard", "KeyboardDelay"], ["Control Panel\\Keyboard", "KeyboardSpeed"]] },
+    { "id": "sticky", "section": "Mouse and keyboard", "name": "Sticky, filter and toggle keys", "kind": "reg", "values": [["Control Panel\\Accessibility\\StickyKeys", "Flags"], ["Control Panel\\Accessibility\\ToggleKeys", "Flags"], ["Control Panel\\Accessibility\\Keyboard Response", "Flags"]] },
+
+    { "id": "region", "section": "System", "name": "Date, time and number formats", "kind": "reg", "values": [["Control Panel\\International", "*"]] },
+    { "id": "clipboard", "section": "System", "name": "Clipboard history (Win+V)", "kind": "reg", "values": [["Software\\Microsoft\\Clipboard", "EnableClipboardHistory"]], "words": { "0": "Off", "1": "On" } },
+    { "id": "toast", "section": "System", "name": "Notifications", "kind": "reg", "values": [["Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications", "ToastEnabled"]], "words": { "0": "Off", "1": "On" } },
+    { "id": "gamemode", "section": "System", "name": "Game Mode", "kind": "reg", "values": [["Software\\Microsoft\\GameBar", "AutoGameModeEnabled"]], "words": { "0": "Off", "1": "On" } },
+    { "id": "gamedvr", "section": "System", "name": "Background game recording", "kind": "reg", "values": [["System\\GameConfigStore", "GameDVR_Enabled"], ["Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", "AppCaptureEnabled"]], "words": { "0": "Off", "1": "On" } },
+    { "id": "adid", "section": "System", "name": "Advertising ID", "kind": "reg", "values": [["Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo", "Enabled"]], "words": { "0": "Off", "1": "On" } },
+    { "id": "suggest", "section": "System", "name": "Suggested apps and tips", "kind": "reg", "values": [["Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "SilentInstalledAppsEnabled"], ["Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "SystemPaneSuggestionsEnabled"], ["Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "SoftLandingEnabled"], ["Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "SubscribedContent-338388Enabled"], ["Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "SubscribedContent-338389Enabled"]] },
+    { "id": "env", "section": "System", "name": "Your environment variables and PATH", "kind": "env", "secret": true, "note": "Folders that do not exist on the new PC are left out of PATH." },
+    { "id": "startup", "section": "System", "name": "Programs that start with Windows", "kind": "run", "restore": false, "note": "Only programs already installed on the new PC are added." },
+    { "id": "terminal", "section": "System", "name": "Windows Terminal settings", "kind": "file", "files": ["{LOCALAPPDATA}\\Packages\\Microsoft.WindowsTerminal_8wekyb3d8bbwe\\LocalState\\settings.json"] },
+    { "id": "hosts", "section": "System", "name": "Hosts file", "kind": "hosts", "restore": false, "note": "Asks for an administrator password." }
+  ]
+}

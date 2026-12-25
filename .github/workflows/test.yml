@@ -1,0 +1,51 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Save and restore (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Move files and settings between two pretend PCs
+        shell: cmd
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\Test-Engine.ps1 -CopyPackageTo out\pkg
+      - name: Zip the pretend backup
+        shell: cmd
+        run: cd out\pkg && 7z a -tzip -bso0 ..\pkg.zip .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pretend-backup
+          path: out/pkg.zip
+          retention-days: 1
+
+  install:
+    name: Install and remove a real app (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - shell: cmd
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\Test-Install.ps1
+
+  container:
+    name: Open the backup without the app (Linux container)
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: pretend-backup
+      - run: python3 -c "import zipfile; zipfile.ZipFile('pkg.zip').extractall('pkg')"
+      - run: docker run --rm --network none --memory 256m -v "$PWD/pkg:/pkg:ro" -v "$PWD/tests/check_package.py:/check.py:ro" python:3.13-slim python /check.py /pkg

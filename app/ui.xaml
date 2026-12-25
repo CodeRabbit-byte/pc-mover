@@ -1,0 +1,136 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PC Mover" Width="1120" Height="760" MinWidth="900" MinHeight="600" WindowStartupLocation="CenterScreen"
+        Background="#F2F4F2" Foreground="#16201C" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <SolidColorBrush x:Key="Ink" Color="#16201C"/>
+    <SolidColorBrush x:Key="Quiet" Color="#54605A"/>
+    <SolidColorBrush x:Key="Line" Color="#CBD2CD"/>
+    <SolidColorBrush x:Key="Accent" Color="#0A6B4B"/>
+    <SolidColorBrush x:Key="Warn" Color="#9A3412"/>
+    <Style x:Key="Focus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Rectangle Margin="-3" Stroke="#0A6B4B" StrokeThickness="2"/></ControlTemplate></Setter.Value></Setter></Style>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="BorderBrush" Value="#7C8982"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="14,7"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+          <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Opacity" Value="0.8"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.4"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Main" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="{StaticResource Accent}"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="15"/><Setter Property="Padding" Value="24,11"/>
+    </Style>
+    <Style x:Key="Link" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="BorderThickness" Value="0"/><Setter Property="Foreground" Value="{StaticResource Accent}"/><Setter Property="Padding" Value="6,2"/><Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style x:Key="Choice" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="Padding" Value="24,20"/><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="{StaticResource Ink}"/>
+    </Style>
+    <Style x:Key="Rail" TargetType="ListBoxItem">
+      <Setter Property="Foreground" Value="#C9D3CD"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+        <Border x:Name="b" Padding="20,11" BorderThickness="4,0,0,0" BorderBrush="Transparent"><ContentPresenter/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="White"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="Background" Value="#2B3A33"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#4FD1A1"/><Setter TargetName="b" Property="Background" Value="#25332C"/><Setter Property="Foreground" Value="White"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Plain" TargetType="ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <DataTemplate x:Key="RowT">
+      <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="0,8" Margin="0,0,14,0">
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="90"/><ColumnDefinition Width="170"/></Grid.ColumnDefinitions>
+          <CheckBox IsChecked="{Binding On, Mode=TwoWay}" VerticalAlignment="Top" Margin="2,3,0,0" AutomationProperties.Name="{Binding Name}"/>
+          <StackPanel Grid.Column="1">
+            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="{Binding Detail}" Foreground="{StaticResource Quiet}" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/>
+            <TextBlock Text="{Binding Note}" Foreground="{StaticResource Warn}" FontSize="12" TextWrapping="Wrap">
+              <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Note}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+          </StackPanel>
+          <TextBlock Grid.Column="2" Text="{Binding SizeText}" HorizontalAlignment="Right" Margin="0,1,0,0"/>
+          <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+            <TextBlock Text="{Binding State}" Foreground="{StaticResource Quiet}" Margin="0,1,8,0"/>
+            <Button Content="{Binding Action}" Tag="row" FontSize="12" Padding="10,2">
+              <Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Style.Triggers><DataTrigger Binding="{Binding Action}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Button.Style></Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="HandT">
+      <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="0,9" Margin="0,0,14,0">
+        <DockPanel><Button DockPanel.Dock="Right" Content="{Binding Action}" Tag="link" FontSize="12" Padding="10,2" VerticalAlignment="Top">
+            <Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Style.Triggers><DataTrigger Binding="{Binding Action}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Button.Style></Button>
+          <CheckBox DockPanel.Dock="Left" Margin="2,3,12,0" IsChecked="{Binding On, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}"/>
+          <StackPanel><TextBlock Text="{Binding Name}" FontWeight="SemiBold"/><TextBlock Text="{Binding Detail}" Foreground="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,0,16,0"/></StackPanel></DockPanel>
+      </Border>
+    </DataTemplate>
+  </Window.Resources>
+  <Grid>
+    <Grid x:Name="PageStart" Margin="56,48">
+      <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+        <TextBlock Text="Move to a new PC" FontFamily="Segoe UI" FontSize="44" FontWeight="SemiBold"/>
+        <TextBlock Margin="0,10,0,34" FontSize="16" Foreground="{StaticResource Quiet}" TextWrapping="Wrap" Text="Saves your folders, app settings, app list and Windows settings from one PC, then sets up another one with the parts you pick."/>
+        <Button x:Name="BtnOld" Style="{StaticResource Choice}"><StackPanel><TextBlock Text="This is my old PC" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="Look through it and save it to a USB drive or folder" Foreground="{StaticResource Quiet}"/></StackPanel></Button>
+        <Button x:Name="BtnNew" Style="{StaticResource Choice}" Margin="0,-1,0,0"><StackPanel><TextBlock Text="This is my new PC" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="Open a saved backup and choose what goes on this PC" Foreground="{StaticResource Quiet}"/></StackPanel></Button>
+      </StackPanel>
+    </Grid>
+
+    <Grid x:Name="PageMain" Visibility="Collapsed">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="220"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <DockPanel Background="{StaticResource Ink}">
+        <StackPanel DockPanel.Dock="Top" Margin="24,26,16,22"><TextBlock x:Name="RailTitle" Foreground="White" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock x:Name="RailSub" Foreground="#A9B7B0" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/></StackPanel>
+        <Button x:Name="BtnHome" DockPanel.Dock="Bottom" Style="{StaticResource Link}" Foreground="#A9B7B0" HorizontalContentAlignment="Left" Margin="18,0,0,18" Content="Start over"/>
+        <ListBox x:Name="Tabs" Foreground="#E3EAE6" Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource Rail}"/>
+      </DockPanel>
+      <Grid Grid.Column="1">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <DockPanel Margin="32,24,32,10">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+            <Button x:Name="BtnAll" Style="{StaticResource Link}" Content="Tick all"/><Button x:Name="BtnNone" Style="{StaticResource Link}" Content="Untick all"/>
+            <TextBlock Text="Find" VerticalAlignment="Center" Margin="12,0,6,0"/><TextBox x:Name="Find" Width="150" Padding="6,4" BorderBrush="#7C8982" AutomationProperties.Name="Find in this list"/>
+          </StackPanel>
+          <StackPanel><TextBlock x:Name="TabTitle" FontFamily="Segoe UI" FontSize="26" FontWeight="SemiBold"/><TextBlock x:Name="TabSub" Foreground="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,2,16,0"/></StackPanel>
+        </DockPanel>
+        <ListBox x:Name="List" Grid.Row="1" Margin="32,0,20,0" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" KeyboardNavigation.TabNavigation="Continue"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ItemContainerStyle="{StaticResource Plain}">
+          <ListBox.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate>
+            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Accent}" Margin="0,18,0,4"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ListBox.GroupStyle>
+        </ListBox>
+        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="32,16">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel>
+              <StackPanel x:Name="DestRow" Orientation="Horizontal" Margin="0,0,0,8"><Button x:Name="BtnDest" Content="Choose where to save"/><TextBlock x:Name="DestText" VerticalAlignment="Center" Margin="12,0,0,0" MaxWidth="420" TextTrimming="CharacterEllipsis"/></StackPanel>
+              <WrapPanel x:Name="PwRow">
+                <TextBlock x:Name="PwLabel" VerticalAlignment="Center" Margin="0,0,8,0"/><PasswordBox x:Name="Pw1" Width="150" Padding="6,4" AutomationProperties.Name="Password"/>
+                <StackPanel x:Name="Pw2Row" Orientation="Horizontal"><TextBlock Text="Again" VerticalAlignment="Center" Margin="12,0,8,0"/><PasswordBox x:Name="Pw2" Width="150" Padding="6,4" AutomationProperties.Name="Password again"/>
+                <CheckBox x:Name="NoKeys" Content="Leave private files out" VerticalAlignment="Center" Margin="16,0,0,0"/></StackPanel>
+              </WrapPanel>
+              <TextBlock x:Name="FootNote" Foreground="{StaticResource Quiet}" FontSize="12" TextWrapping="Wrap" Margin="0,8,16,0"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock x:Name="Total" HorizontalAlignment="Right" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/><Button x:Name="BtnGo" Style="{StaticResource Main}"/></StackPanel>
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
+
+    <Grid x:Name="PageWork" Visibility="Collapsed" Margin="56,48">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <StackPanel><TextBlock x:Name="WorkTitle" FontFamily="Segoe UI" FontSize="34" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock x:Name="WorkSub" FontSize="16" Foreground="{StaticResource Quiet}" Margin="0,6,0,20" TextWrapping="Wrap"/>
+        <ProgressBar x:Name="Bar" Height="10" Maximum="100" Foreground="{StaticResource Accent}" Background="#DDE3DF" BorderThickness="0" AutomationProperties.Name="Progress"/></StackPanel>
+      <ListBox x:Name="LogList" Grid.Row="1" Margin="0,20" Background="White" BorderBrush="{StaticResource Line}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="What happened">
+        <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="6,2"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers>
+          <DataTrigger Binding="{Binding Level}" Value="warn"><Setter Property="Foreground" Value="#9A3412"/></DataTrigger><DataTrigger Binding="{Binding Level}" Value="error"><Setter Property="Foreground" Value="#9A3412"/><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></DataTemplate></ListBox.ItemTemplate>
+      </ListBox>
+      <StackPanel Grid.Row="2" Orientation="Horizontal"><Button x:Name="BtnStop" Content="Stop"/><Button x:Name="BtnReport" Content="Open the report" Style="{StaticResource Main}" Margin="0,0,12,0"/><Button x:Name="BtnExplorer" Content="Restart the desktop to show changes" Margin="0,0,12,0"/><Button x:Name="BtnBack" Content="Back to the list"/></StackPanel>
+    </Grid>
+  </Grid>
+</Window>
