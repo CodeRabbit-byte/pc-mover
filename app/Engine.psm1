@@ -999,7 +999,7 @@ function New-PMCode {
 }
 function Get-PMAddresses {
     # This PC's addresses, fastest connection first.
-    $virtual = 'Virtual|VMware|VirtualBox|Hyper-V|TAP|WireGuard|Wintun|VPN|Twingate|Tailscale|Bluetooth|Loopback|Npcap'
+    $virtual = 'Virtual|VMware|VirtualBox|TAP|WireGuard|Wintun|VPN|Twingate|Tailscale|Bluetooth|Loopback|Npcap'
     @(foreach ($a in Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.InterfaceDescription -notmatch $virtual }) {
         foreach ($ip in Get-NetIPAddress -InterfaceIndex $a.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue) {
             $wifi = $a.PhysicalMediaType -match '802\.11' -or $a.InterfaceDescription -match 'Wi-?Fi|Wireless'

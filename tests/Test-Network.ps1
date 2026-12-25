@@ -15,7 +15,7 @@ $repo = "C:\pmtest\old\my repo"; [void](New-Item -ItemType Directory "$repo\node
 git init -q $repo; 'code' > "$repo\a.txt"; 'SECRET=1' > "$repo\.env"; git -C $repo add a.txt; git -C $repo -c user.name=t -c user.email=t@t commit -qm one; 'edited' > "$repo\a.txt"
 $gitBefore = git -C $repo status --porcelain; $head = git -C $repo rev-parse HEAD
 [void](New-Item -ItemType Directory 'C:\pmtest\old\vm'); 'x' > 'C:\pmtest\old\vm\big.vmx'
-$rng = New-Object Random 1; $buf = New-Object byte[] 1MB; $f = [IO.File]::Create('C:\pmtest\old\vm\big.vmdk'); for ($i = 0; $i -lt 2300; $i++) { $rng.NextBytes($buf); $f.Write($buf, 0, $buf.Length) }; $f.Close()
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create(); $buf = New-Object byte[] 1MB; $f = [IO.File]::Create('C:\pmtest\old\vm\big.vmdk'); for ($i = 0; $i -lt 2300; $i++) { $rng.GetBytes($buf); $f.Write($buf, 0, $buf.Length) }; $f.Close()
 $hash = (Get-FileHash 'C:\pmtest\old\vm\big.vmdk').Hash
 
 Set-PMRoots $new

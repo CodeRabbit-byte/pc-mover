@@ -124,7 +124,7 @@ function Update-Totals {
     $priv = Test-Private $on
     if ($S.Mode -eq 'old') {
         $U.DestRow.Visibility = 'Visible'; $U.PwRow.Visibility = $(if ($priv) { 'Visible' } else { 'Collapsed' })
-        $U.BtnGo.Content = 'Save'; $U.PwLabel.Text = 'Password for private files'
+        $U.BtnGo.Content = $(if ($S.Share) { 'Send' } else { 'Save' }); $U.PwLabel.Text = 'Password for private files'
         $U.FootNote.Text = 'Keys, wallets, tokens and browser profiles are locked with this password. Nobody can recover it, so write it down. Everything else is saved as normal files.'
         if ($S.Dest) { $d = Get-PMDriveInfo $S.Dest; $U.DestText.Text = "$(if ($S.Share) { "New PC connected. $($S.Link)" } else { $S.Dest })   $(if ($d.Free -lt [long]::MaxValue) { "$(Format-PMSize $d.Free) free" })" } else { $U.DestText.Text = 'Or use a USB drive with enough space' }
     } else {
@@ -175,12 +175,12 @@ function Start-Save {
     $names = @('chrome', 'msedge', 'Code', 'Exodus', 'javaw', 'vmware', 'vmware-vmx', 'VirtualBox', 'VirtualBoxVM') | Where-Object { Get-Process $_ -ErrorAction SilentlyContinue }
     if ($names) { if ((Show-Message "These are open: $($names -join ', ').`n`nFiles they are using may be skipped. Close them first for a full copy. Carry on anyway?" 'YesNo' 'Question') -ne 'Yes') { return } }
     $pw = $(if ($U.NoKeys.IsChecked) { '' } else { $U.Pw1.Password })
-    Start-Work 'Saving this PC' 'Invoke-PMBackup' @{ Items = @(Get-Ticked $MainTabs | ForEach-Object Data); ByHand = $S.Scan.ByHand; NotSaved = $S.Scan.NotSaved; Destination = $S.Dest; Password = $pw } {
+    Start-Work $(if ($S.Share) { 'Sending to the new PC' } else { 'Saving this PC' }) 'Invoke-PMBackup' @{ Items = @(Get-Ticked $MainTabs | ForEach-Object Data); ByHand = $S.Scan.ByHand; NotSaved = $S.Scan.NotSaved; Destination = $S.Dest; Password = $pw } {
         param($r)
         if ($r.Error) { Show-Finish 'The save did not finish' "$($r.Error) Run it again to the same place and it carries on from where it stopped."; return }
         $x = $r.Result; $S.Report = $x.Report
         $n = @($x.Problems).Count
-        Show-Finish $(if ($n) { "Saved, with $n problems to look at" } else { 'Saved' }) $(if ($S.Share) { 'Everything is on the new PC. Carry on there. Read the report for the things only you can do.' } else { "It is in $($x.Package). On the new PC, open that folder and run Start PC Mover. Read the report for the things only you can do." }) -Report
+        Show-Finish $(if ($n) { "$(if ($S.Share) { 'Sent' } else { 'Saved' }), with $n problems to look at" } elseif ($S.Share) { 'Sent' } else { 'Saved' }) $(if ($S.Share) { 'Everything is on the new PC. Carry on there. Read the report for the things only you can do.' } else { "It is in $($x.Package). On the new PC, open that folder and run Start PC Mover. Read the report for the things only you can do." }) -Report
     }
 }
 
