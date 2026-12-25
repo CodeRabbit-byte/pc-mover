@@ -33,6 +33,7 @@ try {
     # A pretend data partition: a folder with its own drive letter.
     $dl = [char[]](90..70) | Where-Object { -not (Test-Path "${_}:\") } | Select-Object -First 1; $dl = "${dl}:"
     [void](New-Item -ItemType Directory "$box\part"); subst $dl "$box\part"
+    Check 'a subst letter is not taken for a real drive' (@(Get-PMFixedDrives).Name -notcontains "$dl\" -and @(Get-PMFixedDrives).Count -ge 1)
     Set-PMRoots $old @($dl)
     Put "$dl\loose on data.txt" 'loose'
     Put "$dl\Machines\notes.txt" 'about my VMs'

@@ -49,10 +49,15 @@ function Format-PMSize([long]$Bytes) {
 
 # ---------- paths that differ between PCs ----------
 
+function Get-PMFixedDrives {
+    # Leaves out letters made with "subst": they are a second name for a folder that is already listed.
+    $alias = @(& "$env:windir\System32\subst.exe" | ForEach-Object { $_.Substring(0, 2) })
+    [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady -and $_.Name.TrimEnd('\') -notin $alias }
+}
 function Set-PMRoots([hashtable]$Override, [string[]]$DataDrives) {
     $script:DataDrives = @($DataDrives | Where-Object { $_ })
     if ($Override) { $script:Roots = @{}; foreach ($k in $Override.Keys) { $script:Roots[$k] = [PCMover.Disk]::RealName($Override[$k]) }; return }
-    $script:DataDrives = @([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady -and $_.Name.TrimEnd('\') -ne $env:SystemDrive } | ForEach-Object { $_.Name.TrimEnd('\') })
+    $script:DataDrives = @(Get-PMFixedDrives | Where-Object { $_.Name.TrimEnd('\') -ne $env:SystemDrive } | ForEach-Object { $_.Name.TrimEnd('\') })
     $h = $env:USERPROFILE
     $dl = $null
     try { $dl = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders').'{374DE290-123F-4565-9164-39C4925E467B}' } catch { }
@@ -1008,7 +1013,7 @@ function Get-PMAddresses {
     }) | Sort-Object Wifi, @{ e = 'Speed'; Descending = $true }
 }
 function Get-PMReceiveFolder {
-    $d = [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady -and $_.DriveFormat -eq 'NTFS' } | Sort-Object AvailableFreeSpace -Descending | Select-Object -First 1
+    $d = Get-PMFixedDrives | Where-Object { $_.DriveFormat -eq 'NTFS' } | Sort-Object AvailableFreeSpace -Descending | Select-Object -First 1
     Join-Path $d.Name 'PC Mover incoming'
 }
 function Start-PMReceive([string]$Folder) {
